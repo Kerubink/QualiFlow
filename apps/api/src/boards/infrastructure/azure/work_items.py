@@ -4,7 +4,7 @@ from urllib.parse import quote
 
 import requests
 
-from ...domain import bug_payload
+from ...domain import bug_payload, fix_payload
 from ...domain.deploy_validation import is_deploy_relevant_type, is_excluded_deploy_type
 from .http import read_headers, write_headers
 
@@ -242,6 +242,58 @@ def create_bug_from_failure(access_token, org_url, project, title, comment, test
 
     if not resp.ok:
         raise RuntimeError(f'Falha ao criar bug: {resp.text}')
+
+    return {'id': resp.json().get('id'), 'attachmentErrors': attachment_errors}
+
+
+def create_fix_from_failures(access_token, org_url, project, title, parent_work_item_id, found='', expected='',
+                             technical='', repro_steps=None, attachments=None):
+    """Cria um Fix filho (Hierarchy) do PBI testado, com os campos customizados descobertos no Azure.
+
+    Retorna {'id': int, 'attachmentErrors': [str]}. ValueError para entrada invalida (antes de qualquer chamada).
+    """
+    if not str(title or '').strip():
+        raise ValueError('Informe o titulo do fix.')
+    if not parent_work_item_id:
+        raise ValueError('Informe o PBI pai do fix (workItemId).')
+    files = bug_payload.decode_attachments(attachments)
+
+    read = read_headers(access_token)
+    type_url = f'{org_url}/{project}/_apis/wit/workitemtypes/{quote(fix_payload.FIX_TYPE)}/fields?api-version=7.1'
+    type_resp = requests.get(type_url, headers=read, timeout=30)
+    if not type_resp.ok:
+        raise RuntimeError(
+            f'Tipo de work item "{fix_payload.FIX_TYPE}" nao encontrado no projeto (HTTP {type_resp.status_code}).'
+        )
+    field_map = fix_payload.map_fix_fields(type_resp.json().get('value', []))
+
+    inherited = {}
+    parent_url = (
+        f'{org_url}/{project}/_apis/wit/workitems/{parent_work_item_id}'
+        f'?fields={",".join(fix_payload.INHERITED_FIELDS)}&api-version=7.1'
+    )
+    parent_resp = requests.get(parent_url, headers=read, timeout=30)
+    if parent_resp.ok:
+        inherited = parent_resp.json().get('fields', {})
+
+    uploaded = []
+    attachment_errors = []
+    for f in files:
+        try:
+            url = _upload_work_item_attachment(access_token, org_url, project, f['fileName'], f['content'])
+            uploaded.append({'url': url, 'comment': f['fileName']})
+        except Exception as err:  # um anexo ruim nao derruba o fix
+            attachment_errors.append(f"{f['fileName']}: {err}")
+
+    values = fix_payload.build_fix_values(found, expected, technical, repro_steps)
+    ops = fix_payload.build_fix_ops(
+        str(title).strip(), values, field_map, org_url, project, parent_work_item_id, inherited, uploaded
+    )
+
+    url = f'{org_url}/{project}/_apis/wit/workitems/${quote(fix_payload.FIX_TYPE)}?api-version=7.1'
+    resp = requests.post(url, headers=write_headers(access_token, 'application/json-patch+json'), json=ops, timeout=30)
+    if not resp.ok:
+        raise RuntimeError(f'Falha ao criar fix: {resp.text}')
 
     return {'id': resp.json().get('id'), 'attachmentErrors': attachment_errors}
 

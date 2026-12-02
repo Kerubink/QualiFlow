@@ -338,7 +338,7 @@ function renderStepsForExecution(tc) {
             ${res.outcome === 'Failed' ? `
                 <div class="qualiflow-run-step-fail">
                     <textarea class="step-comment qualiflow-textarea-edit" data-idx="${idx}" aria-label="O que falhou no passo ${s.order}?" placeholder="Descreva o que aconteceu (resultado obtido)">${escapeHtml(res.comment || '')}</textarea>
-                    <button type="button" class="step-bug-btn qualiflow-btn-inline qualiflow-btn-sm qualiflow-run-btn-danger-outline" data-idx="${idx}">Criar bug</button>
+                    <button type="button" class="step-bug-btn qualiflow-btn-inline qualiflow-btn-sm qualiflow-run-btn-danger-outline" data-idx="${idx}">Bug / Fix</button>
                 </div>
             ` : ''}
         </div>

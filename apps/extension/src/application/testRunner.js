@@ -1,3 +1,4 @@
+import { normalizeSelectedAi } from '../domain/constants.js';
 import { hasAzureConfig, isRunnerDisabled } from '../domain/settingsRules.js';
 
 const MSG_RUNNER_DISABLED = 'Runner indisponível no momento.';
@@ -35,9 +36,9 @@ export async function getWorkItemCriteria({ workItemId }, deps) {
     };
 }
 
-export async function getTestPoints({ testCaseIds }, deps) {
+export async function getTestPoints({ testCaseIds, workItemId }, deps) {
     const settings = await runnerSettings(deps);
-    return deps.azure.azureGetTestPointsForTestCases(testCaseIds, settings);
+    return deps.azure.azureGetTestPointsForTestCases(testCaseIds, settings, workItemId);
 }
 
 export async function createTestRun({ title, planId, pointIds }, deps) {
@@ -68,6 +69,30 @@ export async function completeTestRun({ runId, state }, deps) {
 export async function createBugFromFailure({ title, comment, testCaseId, workItemId, severity, attachments }, deps) {
     const settings = await runnerSettings(deps);
     return deps.azure.azureCreateBugFromFailure(title, comment, testCaseId, workItemId, settings, severity, attachments);
+}
+
+export async function createFixFromFailures(fix, deps) {
+    const settings = await runnerSettings(deps, { requireAzure: true });
+    return deps.azure.azureCreateFixFromFailures(fix, settings);
+}
+
+// Rascunho de bug/fix por IA (provedor das configuracoes) com o contexto do PBI e dos CTs reprovados.
+export async function draftFailureReport({ kind, workItemId, failures }, deps) {
+    const settings = await runnerSettings(deps, { requireAzure: true });
+    const selectedAi = normalizeSelectedAi(settings.selectedAi);
+    let workItem = { id: workItemId };
+    try {
+        const item = await deps.azure.azureGetWorkItem(workItemId, settings);
+        workItem = {
+            id: item?.id ?? workItemId,
+            title: item?.title || '',
+            description: item?.description || '',
+            acceptanceCriteria: item?.acceptance_criteria || ''
+        };
+    } catch {
+        // sem o PBI o rascunho ainda e util: segue so com o id
+    }
+    return deps.ai.draftFailureReportAi({ selectedAi, kind, workItem, failures }, settings);
 }
 
 // Anexos de evidencia nao dependem da flag do runner (comportamento original).

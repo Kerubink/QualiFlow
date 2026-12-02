@@ -11,7 +11,7 @@ export function createTestRunnerHandlers(deps) {
             data: await runner.getWorkItemCriteria({ workItemId: r.workItemId }, deps)
         }),
         [A.GET_TEST_POINTS_FOR_TEST_CASES]: async (r) => ({
-            data: await runner.getTestPoints({ testCaseIds: r.testCaseIds }, deps)
+            data: await runner.getTestPoints({ testCaseIds: r.testCaseIds, workItemId: r.workItemId }, deps)
         }),
         [A.CREATE_TEST_RUN]: async (r) => ({
             runId: await runner.createTestRun({ title: r.title, planId: r.planId, pointIds: r.pointIds }, deps)
@@ -46,6 +46,21 @@ export function createTestRunnerHandlers(deps) {
             }, deps);
             return { bugId: created.bugId, attachmentErrors: created.attachmentErrors };
         },
+        [A.CREATE_FIX]: async (r) => {
+            const created = await runner.createFixFromFailures({
+                title: r.title,
+                workItemId: r.workItemId,
+                foundBehavior: r.foundBehavior,
+                expectedBehavior: r.expectedBehavior,
+                technicalDetails: r.technicalDetails,
+                reproSteps: r.reproSteps,
+                attachments: r.attachments
+            }, deps);
+            return { fixId: created.fixId, attachmentErrors: created.attachmentErrors };
+        },
+        [A.DRAFT_FAILURE_REPORT]: async (r) => ({
+            report: await runner.draftFailureReport({ kind: r.kind, workItemId: r.workItemId, failures: r.failures }, deps)
+        }),
         [A.ADD_ATTACHMENT]: async (r) => ({
             ok: true,
             result: await runner.addAttachment({

@@ -12,7 +12,9 @@ from src.generation.infrastructure.prompts import PromptCatalog
 
 prompts = PromptCatalog()
 
-SCHEMA_NAMES = ["qa_test_case.schema.json", "qa_test_debug.schema.json", "resumo_executivo.schema.json"]
+SCHEMA_NAMES = [
+    "qa_test_case.schema.json", "qa_test_debug.schema.json", "resumo_executivo.schema.json", "failure_report.schema.json"
+]
 
 
 @pytest.mark.parametrize("schema_name", SCHEMA_NAMES)

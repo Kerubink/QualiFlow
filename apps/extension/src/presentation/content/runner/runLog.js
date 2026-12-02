@@ -18,3 +18,11 @@ export function recordBug(bugId, tcId) {
     st.bugs.push({ id: bugId, tcId });
     logEvent(`Bug #${bugId} criado (CT #${tcId})`);
 }
+
+export function recordFix(fixId, tcIds) {
+    const st = S.runnerState;
+    if (!st) return;
+    if (!st.fixes) st.fixes = [];
+    st.fixes.push({ id: fixId, tcIds });
+    logEvent(`Fix #${fixId} criado (CT ${tcIds.map((id) => `#${id}`).join(', ')})`);
+}

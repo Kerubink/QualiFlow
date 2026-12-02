@@ -5,8 +5,55 @@ import requests
 from .http import read_headers, write_headers
 
 
-def get_test_points_for_test_cases(access_token, org_url, project, test_case_ids):
-    """Resolve Test Points para Test Cases em Plans/Suites."""
+def get_test_points_for_test_cases(access_token, org_url, project, test_case_ids, work_item_id=None):
+    """Resolve Test Points para Test Cases em Plans/Suites.
+
+    Se nenhum caso estiver em uma suite e `work_item_id` for informado, cria a suite de requisito
+    do PBI no plano ativo mais recente e resolve os pontos de novo.
+    """
+    result = _find_test_points(access_token, org_url, project, test_case_ids)
+    if result or not work_item_id or not test_case_ids:
+        return result
+
+    ensure_requirement_suite(access_token, org_url, project, work_item_id)
+    return _find_test_points(access_token, org_url, project, test_case_ids)
+
+
+def ensure_requirement_suite(access_token, org_url, project, work_item_id):
+    """Cria a suite de requisito do PBI no plano ativo mais recente.
+
+    Os Test Cases ligados ao PBI por 'Tested By' entram sozinhos na suite.
+    """
+    headers = read_headers(access_token)
+    plans_url = f'{org_url}/{project}/_apis/testplan/Plans?filterActivePlans=true&api-version=7.2-preview'
+    plans_resp = requests.get(plans_url, headers=headers, timeout=30)
+    if not plans_resp.ok:
+        raise RuntimeError(f'Falha ao listar Test Plans: {plans_resp.status_code}')
+
+    plans = sorted(plans_resp.json().get('value', []), key=lambda p: p.get('id', 0), reverse=True)
+    if not plans:
+        raise RuntimeError('Nenhum Test Plan ativo encontrado para criar a suite do PBI.')
+
+    plan = plans[0]
+    root_suite_id = (plan.get('rootSuite') or {}).get('id')
+    if not root_suite_id:
+        raise RuntimeError(f'Test Plan {plan.get("id")} sem suite raiz.')
+
+    body = {
+        'suiteType': 'requirementTestSuite',
+        'requirementId': int(work_item_id),
+        'parentSuite': {'id': root_suite_id}
+    }
+    url = f'{org_url}/{project}/_apis/testplan/Plans/{plan["id"]}/suites?api-version=7.2-preview'
+    resp = requests.post(url, headers=write_headers(access_token, 'application/json'), json=body, timeout=30)
+    if not resp.ok:
+        raise RuntimeError(
+            f'Falha ao criar suite do PBI {work_item_id} no plano {plan["id"]}: {resp.status_code} {resp.text[:200]}'
+        )
+    return {'planId': plan['id'], 'suiteId': resp.json().get('id')}
+
+
+def _find_test_points(access_token, org_url, project, test_case_ids):
     headers = read_headers(access_token)
 
     point_map = {}

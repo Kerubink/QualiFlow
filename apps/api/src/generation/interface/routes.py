@@ -9,6 +9,7 @@ from ...shared.interface.responses import error_response, is_development
 from ..container import generation_service
 from ..domain.ai_providers import normalize_selected_ai
 from ..domain.errors import classify_ai_error
+from ..domain.failure_report import normalize_kind
 
 scenario_routes = Blueprint("scenario_routes", __name__)
 
@@ -133,6 +134,44 @@ def coverage_evaluate():
     try:
         result = generation_service.evaluate_coverage(selected_ai, card_data, ai_settings, github_token=github_token)
         return jsonify({"success": True, "result": result})
+    except Exception as error:
+        normalized = classify_ai_error(selected_ai, error)
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": {
+                        "code": normalized["code"],
+                        "message": normalized["message"],
+                        "details": str(error) if is_development() else None,
+                    },
+                }
+            ),
+            normalized["httpStatus"],
+        )
+
+
+@scenario_routes.post("/api/failures/draft")
+def failure_draft():
+    """Rascunho de bug/fix por IA a partir de um ou mais CTs reprovados (resposta JSON unica)."""
+    body = request.get_json(silent=True) or {}
+    selected_ai = normalize_selected_ai(body.get("selectedAi"))
+    kind = normalize_kind(body.get("kind"))
+    if not kind:
+        return error_response("INVALID_BODY", "Informe kind: 'bug' ou 'fix'.", 400)
+
+    github_token, auth_error = _resolve_github_token(selected_ai)
+    if auth_error:
+        return auth_error
+
+    try:
+        report = generation_service.draft_failure_report(
+            selected_ai, body.get("aiSettings") or {}, kind, body.get("workItem"), body.get("failures"),
+            github_token=github_token,
+        )
+        return jsonify({"success": True, "report": report})
+    except ValueError as error:
+        return error_response("INVALID_BODY", str(error), 400)
     except Exception as error:
         normalized = classify_ai_error(selected_ai, error)
         return (

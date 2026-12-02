@@ -213,6 +213,16 @@ Recursos do runner (execucao de testes):
 - Bug completo: o dialogo "Criar bug" tem titulo, severidade (1 - Critica a 4 - Baixa), resultado obtido e opcoes para
   incluir ambiente, erros de console/rede do passo e ate 8 imagens do passo (anexadas ao bug no Azure). A descricao traz
   os passos executados ate a falha. Se o processo do projeto nao tiver o campo de severidade, o bug e criado sem ela.
+- Bug ou Fix: o mesmo dialogo (botao "Bug / Fix" do passo) tem o seletor "Criar como" (preferencia `runnerFailureKind`, padrao
+  Bug). O Fix e criado no Azure como work item do tipo `Fix`, **filho** do PBI testado (relacao Parent/Child), com area e
+  iteration herdadas do PBI e os campos "Comportamento encontrado" (com "Como reproduzir"), "Comportamento esperado" e
+  "Detalhes Tecnicos" descobertos pelo rotulo no tipo; o campo "Correcao" fica para o dev. Se o tipo nao tiver algum
+  campo, o conteudo vai para a descricao.
+- Preencher com IA: o botao usa o provedor das configuracoes (Gemini, Groq ou Copilot) e `POST /api/failures/draft` para
+  sugerir titulo, severidade, comportamento encontrado/esperado, passos e detalhes tecnicos, a partir do PBI, do CT
+  (passos, esperado) e do que o QA anotou, com ambiente e console/rede. O texto e so um rascunho editavel.
+- Bug/fix geral: na tela "Execucao finalizada", "Bug / fix geral dos reprovados (N)" condensa todos os CTs reprovados em um
+  unico bug ou fix (IA agrupa falhas com a mesma causa; os CTs de origem entram nos detalhes tecnicos).
 - Console integrado (botao `>_` no cabecalho ou Alt+J): painel flutuante, arrastavel e redimensionavel, com os eventos
   capturados pela sonda: erros de console, excecoes, promises rejeitadas, avisos e requisicoes com falha. Filtros
   (Todos/Erros/Avisos/Rede, com contagem), busca, detalhe expansivel (metodo, URL, status e duracao), "Copiar" (linhas

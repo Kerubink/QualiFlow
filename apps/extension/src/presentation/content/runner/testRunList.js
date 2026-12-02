@@ -75,7 +75,7 @@ export function initializeTestRun(tcs) {
     content.innerHTML = '<div class="qualiflow-run-status qualiflow-run-status-info" role="status">Preparando Test Run no Azure DevOps...<span class="qualiflow-run-status-sub">Isso cria um histórico real de execução.</span></div>';
 
     const tcIds = tcs.map(t => t.id);
-    sendRuntimeMessage({ action: RuntimeActions.GET_TEST_POINTS_FOR_TEST_CASES, testCaseIds: tcIds }, (ptResp) => {
+    sendRuntimeMessage({ action: RuntimeActions.GET_TEST_POINTS_FOR_TEST_CASES, testCaseIds: tcIds, workItemId: S.activeSession.workItemId }, (ptResp) => {
         let pointIds = [];
         let planId = null;
         if (ptResp && !ptResp.error && ptResp.data && ptResp.data.length > 0) {

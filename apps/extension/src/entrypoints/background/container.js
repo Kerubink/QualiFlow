@@ -5,6 +5,7 @@ import * as jira from '../../infrastructure/boards/jira.js';
 import * as gemini from '../../infrastructure/ai/gemini.js';
 import * as groq from '../../infrastructure/ai/groq.js';
 import * as copilot from '../../infrastructure/ai/copilot.js';
+import * as failureDraft from '../../infrastructure/ai/failureDraft.js';
 import * as scenarioGateway from '../../infrastructure/ai/scenarioGateway.js';
 import * as authClient from '../../infrastructure/backend/authClient.js';
 import { sendSupportStatusWebhook } from '../../infrastructure/backend/supportWebhook.js';
@@ -17,7 +18,7 @@ import { getSettings, saveSettings } from '../../infrastructure/persistence/sett
 import { createSupportMonitor } from '../../application/supportMonitor.js';
 
 export function createContainer() {
-    const ai = { ...gemini, ...groq, ...copilot };
+    const ai = { ...gemini, ...groq, ...copilot, ...failureDraft };
 
     const deps = {
         getSettings,

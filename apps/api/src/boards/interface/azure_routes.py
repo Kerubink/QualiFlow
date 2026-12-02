@@ -171,7 +171,8 @@ def azure_test_points():
     body = request.get_json(silent=True) or {}
     try:
         data = azure_service.get_test_points(
-            token_data["accessToken"], body.get("orgUrl"), body.get("project"), body.get("testCaseIds") or []
+            token_data["accessToken"], body.get("orgUrl"), body.get("project"), body.get("testCaseIds") or [],
+            body.get("workItemId"),
         )
         return jsonify({"success": True, "data": data})
     except Exception as error:
@@ -253,6 +254,32 @@ def azure_complete_run():
     try:
         azure_service.complete_run(token_data["accessToken"], body.get("orgUrl"), body.get("project"), body.get("runId"), body.get("state"))
         return jsonify({"success": True})
+    except Exception as error:
+        return board_error_response(error)
+
+
+@azure_routes.post("/api/board/azure/fix")
+def azure_fix_create():
+    token_data, error = require_board_session("microsoft")
+    if error:
+        return error
+    body = request.get_json(silent=True) or {}
+    try:
+        result = azure_service.create_fix(
+            token_data["accessToken"],
+            body.get("orgUrl"),
+            body.get("project"),
+            body.get("title"),
+            body.get("workItemId"),
+            body.get("foundBehavior") or "",
+            body.get("expectedBehavior") or "",
+            body.get("technicalDetails") or "",
+            body.get("reproSteps") or [],
+            body.get("attachments"),
+        )
+        return jsonify({"success": True, "fixId": result["id"], "attachmentErrors": result["attachmentErrors"]})
+    except ValueError as error:
+        return error_response("INVALID_FIX_PAYLOAD", str(error), 400)
     except Exception as error:
         return board_error_response(error)
 

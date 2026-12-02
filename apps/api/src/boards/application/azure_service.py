@@ -49,8 +49,8 @@ class AzureBoardService:
     def get_test_cases_for_work_item(self, access_token, org_url, project, work_item_id):
         return self._gateway.get_test_cases_for_work_item(access_token, org_url, project, work_item_id)
 
-    def get_test_points(self, access_token, org_url, project, test_case_ids):
-        return self._gateway.get_test_points_for_test_cases(access_token, org_url, project, test_case_ids)
+    def get_test_points(self, access_token, org_url, project, test_case_ids, work_item_id=None):
+        return self._gateway.get_test_points_for_test_cases(access_token, org_url, project, test_case_ids, work_item_id)
 
     def create_test_run(self, access_token, org_url, project, title, plan_id=None, point_ids=None):
         return self._gateway.create_test_run(access_token, org_url, project, title, plan_id, point_ids)
@@ -78,6 +78,15 @@ class AzureBoardService:
     ):
         return self._gateway.create_bug_from_failure(
             access_token, org_url, project, title, comment, test_case_id, linked_work_item_id, severity, attachments
+        )
+
+    def create_fix(
+        self, access_token, org_url, project, title, parent_work_item_id, found='', expected='', technical='',
+        repro_steps=None, attachments=None
+    ):
+        return self._gateway.create_fix_from_failures(
+            access_token, org_url, project, title, parent_work_item_id, found, expected, technical, repro_steps,
+            attachments
         )
 
     def update_work_items_state(self, access_token, org_url, project, ids, new_state):

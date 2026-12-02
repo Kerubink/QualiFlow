@@ -11,6 +11,7 @@ import { failedIds, filterSelected } from '../../../domain/runSelection.js';
 import { initializeTestRun } from './testRunList.js';
 import { showToast } from './toast.js';
 import { RuntimeActions } from '../../../contracts/runtimeActions.js';
+import { openConsolidatedFailureDialog } from './bugDialog.js';
 
 export function finishCurrentTestCase(outcome) {
     const tc = S.runnerState.testCases[S.runnerState.currentTcIndex];
@@ -95,6 +96,7 @@ export function renderRunCompletedUI(content) {
             <div class="qualiflow-run-done-actions">
                 <button type="button" id="qualiflow-review-run-btn" class="qualiflow-btn qualiflow-run-tool-btn">Revisar casos</button>
                 ${failed.size ? `<button type="button" id="qualiflow-rerun-failed-btn" class="qualiflow-btn qualiflow-run-tool-btn">Re-executar reprovados (${failed.size})</button>` : ''}
+                ${failed.size ? `<button type="button" id="qualiflow-failure-report-btn" class="qualiflow-btn qualiflow-run-tool-btn">Bug / fix geral dos reprovados (${failed.size})</button>` : ''}
                 <button type="button" id="qualiflow-complete-run-btn" class="qualiflow-btn qualiflow-btn-success">
                     Encerrar sessão e fechar run
                 </button>
@@ -120,6 +122,9 @@ export function renderRunCompletedUI(content) {
             });
         });
     }
+
+    const failureReport = document.getElementById('qualiflow-failure-report-btn');
+    if (failureReport) failureReport.addEventListener('click', openConsolidatedFailureDialog);
 
     document.getElementById('qualiflow-review-run-btn').addEventListener('click', () => {
         S.runnerState.currentTcIndex = 0;

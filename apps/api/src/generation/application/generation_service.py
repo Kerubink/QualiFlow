@@ -13,6 +13,7 @@ from ...shared.log import log
 from ..domain.criteria import parse_acceptance_criteria
 from ..domain.deduplication import remove_duplicate_scenarios
 from ..domain.errors import classify_ai_error
+from ..domain.failure_report import normalize_report, prepare_failures, prepare_work_item
 from ..domain.planning import fallback_test_plan, prefix_for_type, resolve_chunk_size, split_in_chunks
 from ..domain.post_processing import post_process_generated_scenarios
 from ..domain.rtm import select_coverage
@@ -285,6 +286,21 @@ class GenerationService:
         """
         prompt = self._prompts.build_qa_generation_prompt(card_data, user_focus, technical_detail, generation_settings)
         return self._ai.json_prompt(selected_ai, ai_settings, prompt, 0.2, github_token)
+
+    def draft_failure_report(self, selected_ai, ai_settings, kind, work_item, failures, github_token=None):
+        """Rascunho (titulo, severidade, comportamentos e passos) de um bug/fix a partir de CTs reprovados.
+
+        ValueError se a entrada for invalida. Uma lista com varios CTs vira um relatorio consolidado.
+        """
+        prepared = prepare_failures(failures)
+        log("falha", "rascunho iniciado", ia=selected_ai, tipo=kind, cts=len(prepared))
+        prompt = self._prompts.build_failure_report_prompt(
+            kind, prepare_work_item(work_item), prepared, consolidated=len(prepared) > 1
+        )
+        parsed = self._ai.json_prompt(selected_ai, ai_settings, prompt, 0.2, github_token)
+        report = normalize_report(self._prompts.validate_failure_report(parsed))
+        log("falha", "rascunho concluido", tipo=kind)
+        return report
 
     def evaluate_coverage(self, selected_ai, card_data, ai_settings, github_token=None):
         card_data = card_data or {}

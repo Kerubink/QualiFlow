@@ -95,6 +95,15 @@ test-cases-for-work-item, test-points, test-run, run-results, adhoc-results,
 test-result (aceita `durationMs` opcional, total e por passo), complete-run, bug, work-items-state, attachment, test-case) e
 `/api/board/jira/*` (issue, test-case).
 
+`POST /api/board/azure/test-points` aceita `workItemId` opcional: se nenhum dos casos estiver em uma
+suite, cria a suite de requisito do PBI no Test Plan ativo mais recente (os casos ligados por
+"Tested By" entram sozinhos) e resolve os pontos de novo.
+
+`POST /api/board/azure/fix` cria um work item `Fix` filho (Hierarchy) do PBI `workItemId`, com `title`, `foundBehavior`,
+`expectedBehavior`, `technicalDetails`, `reproSteps` e `attachments`; os campos customizados do tipo sao descobertos pelo
+rotulo. `POST /api/failures/draft` (`selectedAi`, `kind` = `bug|fix`, `workItem`, `failures`, `aiSettings`) devolve o
+rascunho por IA (`report`); com varias falhas o relatorio e consolidado.
+
 `POST /api/board/azure/bug` aceita, alem de `title`/`comment`/`testCaseId`/`workItemId`, `severity` (`critical|high|medium|low`;
 ignorada se invalida; se o processo do projeto nao tiver o campo, o bug e criado sem ela) e `attachments`
 (`[{fileName, base64Content}]`, ate 10 arquivos, 15 MB cada e 40 MB no total; nome sanitizado). Resposta:

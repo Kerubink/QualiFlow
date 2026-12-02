@@ -21,6 +21,20 @@ class PromptCatalog:
             expected_json_structure=prompt_registry.schema_example("qa_test_debug.schema.json"),
         )
 
+    def build_failure_report_prompt(self, kind, work_item, failures, consolidated):
+        return prompt_registry.render(
+            "system/failure_report.j2",
+            kind=kind,
+            consolidated=consolidated,
+            work_item=work_item,
+            failures=failures,
+            expected_json_structure=prompt_registry.schema_example("failure_report.schema.json"),
+        )
+
+    def validate_failure_report(self, parsed_response):
+        prompt_registry.validate_against_schema("failure_report.schema.json", parsed_response)
+        return parsed_response
+
     def build_qa_generation_prompt(self, card_data, user_focus, technical_detail, generation_settings):
         """Prompt de geracao single-shot de cenarios a partir de um card e das configuracoes de geracao.
 

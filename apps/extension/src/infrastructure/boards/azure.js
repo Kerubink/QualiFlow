@@ -103,11 +103,11 @@ export async function azureGetTestCasesForWorkItem(workItemId, settings) {
 	return body.data;
 }
 
-export async function azureGetTestPointsForTestCases(testCaseIds, settings) {
+export async function azureGetTestPointsForTestCases(testCaseIds, settings, workItemId) {
 	const body = await callBoardBackend(
 		"azure",
 		"/api/board/azure/test-points",
-		{ orgUrl: settings.azureOrg, project: settings.azureProject, testCaseIds },
+		{ orgUrl: settings.azureOrg, project: settings.azureProject, testCaseIds, workItemId },
 		settings
 	);
 	return body.data;
@@ -169,6 +169,16 @@ export async function azureCreateBugFromFailure(title, comment, testCaseId, link
 		settings
 	);
 	return { bugId: body.bugId, attachmentErrors: body.attachmentErrors || [] };
+}
+
+export async function azureCreateFixFromFailures(fix, settings) {
+	const body = await callBoardBackend(
+		"azure",
+		"/api/board/azure/fix",
+		{ orgUrl: settings.azureOrg, project: settings.azureProject, ...fix },
+		settings
+	);
+	return { fixId: body.fixId, attachmentErrors: body.attachmentErrors || [] };
 }
 
 export async function azureAddAttachment(runId, resultId, fileName, base64Content, comment, settings) {

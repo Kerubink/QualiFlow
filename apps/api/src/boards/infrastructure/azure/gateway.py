@@ -14,6 +14,7 @@ class AzureDevOpsGateway:
     get_support_cards = staticmethod(work_items.get_support_cards)
     update_work_items_state = staticmethod(work_items.update_work_items_state)
     create_bug_from_failure = staticmethod(work_items.create_bug_from_failure)
+    create_fix_from_failures = staticmethod(work_items.create_fix_from_failures)
 
     get_qa_dashboard = staticmethod(reports.get_qa_dashboard)
     get_test_case_analytics = staticmethod(reports.get_test_case_analytics)
