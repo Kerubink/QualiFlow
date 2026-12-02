@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QualiFlow Playground - Board simulado</title>
+<link rel="stylesheet" href="../src/styles/content.css">
+<script type="importmap">{ "imports": { "apexcharts": "/vendor/apexcharts.esm.js" } }</script>
+<style>
+  /* Estilos SOMENTE desta pagina (simula o Azure DevOps em tema claro). */
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 system-ui, sans-serif; background: #f3f2f1; color: #201f1e; }
+  header.az { background: #0078d4; color: #fff; padding: 10px 20px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  header.az b { font-size: 16px; }
+  header.az small { opacity: .85; }
+  header.az a { color: #fff; margin-left: auto; font-size: 12px; }
+  nav.tabs { background: #fff; border-bottom: 1px solid #c8c6c4; padding: 0 20px; display: flex; gap: 4px; }
+  nav.tabs button { border: 0; background: none; padding: 10px 14px; font: inherit; cursor: pointer; border-bottom: 3px solid transparent; }
+  nav.tabs button.on { border-bottom-color: #0078d4; font-weight: 600; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; padding: 16px 20px 120px; align-items: start; }
+  @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
+  .cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .col { background: #edebe9; border-radius: 6px; padding: 8px; min-height: 120px; }
+  .col h3 { margin: 2px 4px 8px; font-size: 12px; text-transform: uppercase; color: #605e5c; }
+  .card { background: #fff; border: 1px solid #c8c6c4; border-left: 4px solid #009ccc; border-radius: 4px; padding: 8px 10px; margin-bottom: 8px; cursor: pointer; font-size: 13px; }
+  .card:hover { box-shadow: 0 1px 6px rgba(0,0,0,.18); }
+  .card.sel { outline: 2px solid #0078d4; }
+  .card small { color: #605e5c; display: block; }
+  .tag { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 8px; background: #e1dfdd; margin-right: 4px; }
+  .panel { background: #fff; border: 1px solid #c8c6c4; border-radius: 6px; padding: 16px; margin-bottom: 14px; }
+  .panel h2 { margin: 0 0 4px; font-size: 18px; }
+  .panel h3 { margin: 14px 0 6px; font-size: 13px; text-transform: uppercase; color: #605e5c; }
+  .meta { color: #605e5c; font-size: 12px; margin-bottom: 8px; }
+  .badge { font-size: 11px; padding: 1px 8px; border-radius: 10px; background: #deecf9; color: #004578; }
+  .badge.bug { background: #fde7e9; color: #a4262c; } .badge.fix { background: #fff4ce; color: #7a5a00; } .badge.tc { background: #dff6dd; color: #0e700e; }
+  .rel { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid #edebe9; font-size: 13px; }
+  .rel a { color: #0078d4; cursor: pointer; text-decoration: none; } .rel a:hover { text-decoration: underline; }
+  .pg-btn { padding: 6px 12px; border: 1px solid #0078d4; border-radius: 4px; background: #0078d4; color: #fff; font: inherit; cursor: pointer; }
+  .pg-btn.secondary { background: #fff; color: #0078d4; } .pg-btn.danger { background: #fff; color: #a4262c; border-color: #a4262c; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; font-size: 12px; }
+  .opts label { display: flex; flex-direction: column; gap: 2px; font-weight: 600; }
+  .opts .check { flex-direction: row; align-items: center; gap: 6px; font-weight: 500; }
+  .opts input[type=number] { padding: 5px; }
+  .field-html { border: 1px solid #edebe9; border-radius: 4px; padding: 8px 10px; background: #faf9f8; }
+  ol.todo { margin: 0; padding-left: 18px; font-size: 12px; color: #323130; } ol.todo li { margin-bottom: 4px; }
+  #log { font: 11px/1.4 ui-monospace, monospace; max-height: 280px; overflow: auto; }
+  #log details { border-bottom: 1px solid #e1dfdd; padding: 4px 0; } #log summary { cursor: pointer; }
+  #log .act { font-weight: 700; color: #004578; } #log .err { color: #a4262c; }
+  #log pre { margin: 4px 0; white-space: pre-wrap; word-break: break-all; }
+  .aside { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+  table.pts { width: 100%; border-collapse: collapse; font-size: 13px; } table.pts td, table.pts th { text-align: left; padding: 4px 6px; border-bottom: 1px solid #edebe9; }
+  .ok { color: #0e700e; } .fail { color: #a4262c; } .muted { color: #605e5c; }
+</style>
+</head>
+<body>
+<header class="az">
+  <b>Azure DevOps</b><small>playground-org / Playground / Boards (SIMULADO)</small>
+  <a href="./">Playground do runner</a>
+</header>
+<nav class="tabs" id="tabs">
+  <button data-tab="board" class="on">Board</button>
+  <button data-tab="plans">Test Plans</button>
+</nav>
+
+<div class="layout">
+  <main>
+    <section id="tab-board">
+      <div class="cols" id="cols"></div>
+    </section>
+    <section id="tab-plans" hidden></section>
+    <section id="detail" style="margin-top:14px"></section>
+  </main>
+
+  <aside class="aside">
+    <section class="panel">
+      <h2 style="font-size:15px">Fluxo completo do QualiFlow</h2>
+      <p class="meta">O botão flutuante do QualiFlow (canto inferior direito) funciona como na extensão real, mas o board e a IA são simulados.</p>
+      <div class="row">
+        <a class="pg-btn" href="./sistema.html" target="_blank" rel="noopener">Abrir sistema testado</a>
+        <button class="pg-btn danger" id="reset-board" type="button" title="Volta o board, as configuracoes e o estado do runner ao inicio">Reiniciar tudo</button>
+      </div>
+      <div class="opts">
+        <label>Latência do board (ms) <input type="number" id="o-lat" min="0" step="100"></label>
+        <label>Tempo da IA (ms) <input type="number" id="o-ai" min="0" step="100"></label>
+        <div>
+          <label class="check"><input type="checkbox" id="o-save"> Falhar ao salvar resultado</label>
+          <label class="check"><input type="checkbox" id="o-bug"> Falhar ao criar bug/fix</label>
+          <label class="check"><input type="checkbox" id="o-attach"> Falhar no upload de anexo</label>
+        </div>
+        <div>
+          <label class="check"><input type="checkbox" id="o-draft"> Falhar rascunho por IA</label>
+          <label class="check"><input type="checkbox" id="o-gen"> Falhar geração de cenários</label>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2 style="font-size:15px">Roteiro de teste</h2>
+      <ol class="todo">
+        <li><b>Configurações</b> (FAB &gt; engrenagem): já vêm preenchidas (IA e Azure simulados). Troque a IA para ver o rótulo mudar.</li>
+        <li>Abra o <b>PBI 21090</b> (sem testes) e use o FAB <b>Gerar Casos de Teste</b>: a IA simulada cria um CT por critério; revise, edite tags e <b>salve no board</b>. Os CTs aparecem em "Related work".</li>
+        <li>No <b>PBI 21095</b>, avalie a <b>cobertura</b> e use <b>copiar CTs</b> de outro card (adaptação com RTM).</li>
+        <li>No <b>PBI 21081</b> (4 CTs), abra <b>Executar Testes</b>, escolha o card e siga para o <b>sistema testado</b>. O PBI ainda não tem suite: o runner cria no plano da Sprint 129 (veja em Test Plans).</li>
+        <li>Reprove passos e crie <b>Bug</b> e <b>Fix</b>; teste <b>Preencher com IA</b> e o <b>Bug / fix geral dos reprovados</b>. Volte aqui: o Fix aparece como <b>filho</b> do PBI, o Bug em "Bugs".</li>
+        <li>Encerre a sessão e confira o <b>Run</b> e os resultados em "Execuções de teste" do PBI.</li>
+        <li><b>Dashboard QA</b> (FAB): cartões, CTs e analytics refletem o que você criou.</li>
+      </ol>
+    </section>
+
+    <section class="panel">
+      <h2 style="font-size:15px">Mensagens ao background <span class="badge" id="log-count">0</span></h2>
+      <div id="log"></div>
+    </section>
+  </aside>
+</div>
+<script type="module" src="./board.js"></script>
+</body>
+</html>

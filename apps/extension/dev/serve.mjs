@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT) || 5174;
-const ALLOWED = ['dev', 'src'];
+const ALLOWED = ['dev', 'src', 'node_modules/apexcharts'];
 const TYPES = {
     '.html': 'text/html; charset=utf-8',
     '.js': 'text/javascript; charset=utf-8',
@@ -28,10 +28,12 @@ const server = createServer(async (req, res) => {
             return;
         }
         if (pathname.endsWith('/')) pathname += 'index.html';
+        // Unica dependencia npm usada pelo content script (graficos do dashboard): servida por alias, via import map.
+        if (pathname === '/vendor/apexcharts.esm.js') pathname = '/node_modules/apexcharts/dist/apexcharts.esm.js';
         const rel = normalize(pathname).replace(/^[/\\]+/, '');
         const file = join(ROOT, rel);
-        const top = rel.split(/[/\\]/)[0];
-        if (!file.startsWith(ROOT) || !ALLOWED.includes(top)) {
+        const allowed = ALLOWED.some((a) => rel === a || rel.startsWith(`${a}/`));
+        if (!file.startsWith(ROOT) || !allowed) {
             res.writeHead(403).end('Forbidden');
             return;
         }

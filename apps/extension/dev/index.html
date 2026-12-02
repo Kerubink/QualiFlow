@@ -47,7 +47,7 @@
 <body>
 <header class="pg">
   <h1>QualiFlow Playground</h1>
-  <p>Sistema fictício para testar o runner sem Azure. O código do runner é o real (<code>src/</code>); só o backend é simulado.</p>
+  <p>Sistema fictício para testar o runner sem Azure. O código do runner é o real (<code>src/</code>); só o backend é simulado. Para o fluxo completo (board, gerador, runner, bug/fix), use o <a href="./board.html" style="color:#fff"><b>board simulado</b></a>.</p>
 </header>
 
 <div class="layout">
@@ -90,7 +90,7 @@
 
     <section class="card">
       <h2>Gerar erros para o bug</h2>
-      <p class="hint">Dispare erros enquanto um passo está em andamento; depois reprove o passo e abra "Criar bug" para ver "Erros de console e rede".</p>
+      <p class="hint">Dispare erros enquanto um passo está em andamento; depois reprove o passo e abra "Bug / Fix" para ver "Erros de console e rede".</p>
       <div class="row">
         <button class="pg-btn secondary" id="gen-console" type="button">Erro de console</button>
         <button class="pg-btn secondary" id="gen-warn" type="button">Aviso de console</button>
@@ -130,7 +130,8 @@
         </label>
         <div>
           <label class="check"><input type="checkbox" id="o-save"> Falhar ao salvar resultado</label>
-          <label class="check"><input type="checkbox" id="o-bug"> Falhar ao criar bug</label>
+          <label class="check"><input type="checkbox" id="o-bug"> Falhar ao criar bug/fix</label>
+          <label class="check"><input type="checkbox" id="o-draft"> Falhar rascunho por IA</label>
         </div>
       </div>
     </section>
@@ -149,7 +150,9 @@
         <li>Aperte <b>F5</b> com uma run em andamento e reabra o runner: ele oferece <b>Retomar execução</b> (o estado vem do armazenamento).</li>
         <li>Use os atalhos (menu da engrenagem lista todos): <b>Alt+1</b> aprova, <b>Alt+2</b> reprova, <b>Alt+Shift+S</b> captura rápida.</li>
         <li>Abra o <b>Console</b> (ícone <code>&gt;_</code> no cabeçalho, ou Alt+J): veja os erros capturados, filtre, busque, expanda e copie.</li>
-        <li>Reprove um passo e use <b>Criar bug</b>: severidade, ambiente, erros de console/rede e imagens do passo.</li>
+        <li>Reprove um passo e use <b>Bug / Fix</b>: severidade, ambiente, erros de console/rede e imagens do passo.</li>
+        <li>No mesmo diálogo, troque <b>Criar como</b> para <b>Fix</b> (filho do PBI): aparecem comportamento esperado, passos para reproduzir e detalhes técnicos. <b>Preencher com IA</b> traz um rascunho (simulado aqui); ligue <b>Falhar rascunho por IA</b> para ver o erro sem travar o diálogo. Confira o <code>CREATE_FIX</code> no log.</li>
+        <li>Reprove 2 ou mais CTs e, na tela <b>Execução finalizada</b>, use <b>Bug / fix geral dos reprovados</b>: um único item condensa todos os CTs.</li>
         <li>No HUB: <b>Régua</b>, <b>Conta-gotas</b>, <b>Overlay de design</b>, <b>Acessibilidade</b> e <b>Desempenho</b>.</li>
         <li>Ancore o runner à direita: o <b>Elemento fixo do site</b> (canto direito da página) deve sair da frente do runner e voltar ao desancorar.</li>
         <li>Na barra de ferramentas: <b>Responsivo</b> (presets de janela), <b>Fontes e cores</b> e, em <b>Desempenho</b>, o histórico a cada carregamento (F5 e rode de novo).</li>

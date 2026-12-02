@@ -221,6 +221,30 @@ test('bug completo: severidade, console/rede e vinculo no pedido', { skip }, asy
     assert.deepEqual(b.errors.filter((e) => !/simulada/i.test(e)), []);
 });
 
+test('fix: tipo escolhido, rascunho por IA e criacao como filho do PBI', { skip }, async () => {
+    await b.fresh();
+    await b.startRun();
+    await b.key('Digit2', { alt: true });
+    await b.waitFor("!!document.querySelector('.step-bug-btn')");
+    await b.click('.step-bug-btn');
+    await b.waitFor("!!document.getElementById('qualiflow-bug-dialog')");
+    assert.equal(await b.ev("document.getElementById('qf-bug-extra').hidden"), true, 'bug de um passo: campos extras ocultos');
+    await b.ev("(() => { const k = document.getElementById('qf-bug-kind'); k.value = 'fix'; k.dispatchEvent(new Event('change', { bubbles: true })); })()");
+    assert.equal(await b.ev("document.getElementById('qf-bug-extra').hidden"), false);
+    assert.equal(await b.ev("document.getElementById('qf-bug-sev-row').hidden"), true);
+    assert.match(await b.ev("document.getElementById('qf-bug-name').value"), /^FIX : /);
+    await b.click('#qf-bug-ai');
+    await b.waitFor("document.getElementById('qf-bug-msg').textContent.includes('Rascunho gerado por IA')", { what: 'rascunho' });
+    assert.match(await b.ev("document.getElementById('qf-bug-name').value"), /erro 500/);
+    await b.click('#qf-bug-submit');
+    await b.waitFor("document.querySelector('.qualiflow-toast')?.textContent.includes('Fix #7101')", { what: 'fix criado' });
+    const req = await b.ev(`[...document.querySelectorAll('#log details')].find((x) => x.textContent.includes('CREATE_FIX')).querySelector('pre').textContent`);
+    assert.match(req, /"workItemId": 12345/);
+    assert.match(req, /"reproSteps"/);
+    assert.match(req, /Casos de teste de origem/);
+    assert.deepEqual(b.errors.filter((e) => !/simulada/i.test(e)), []);
+});
+
 test('evidencia: recorte, marca d\'agua, upload e retry automatico', { skip }, async () => {
     await b.fresh();
     await b.startRun();

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sistema testado (playground)</title>
+<link rel="stylesheet" href="../src/styles/content.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 system-ui, sans-serif; background: #eef1f6; color: #1b2433; }
+  header.pg { background: #1f3a5f; color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  header.pg h1 { margin: 0; font-size: 18px; } header.pg a { color: #fff; margin-left: auto; font-size: 12px; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; padding: 20px 24px 120px; align-items: start; }
+  @media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } }
+  .card { background: #fff; border: 1px solid #d5dbe5; border-radius: 8px; padding: 18px; margin-bottom: 16px; }
+  .card h2 { margin: 0 0 4px; font-size: 15px; } .hint { margin: 0 0 14px; color: #5b6578; font-size: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+  .field label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 3px; }
+  .field input { width: 100%; padding: 8px 10px; border: 1px solid #b9c2d1; border-radius: 6px; font: inherit; }
+  .field .err { color: #b3261e; font-size: 12px; min-height: 16px; }
+  .pg-btn { padding: 8px 14px; border: 1px solid #1f3a5f; border-radius: 6px; background: #1f3a5f; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  #msg { margin-top: 12px; padding: 10px 12px; border-radius: 6px; display: none; }
+  #msg.ok { display: block; background: #e3f6ea; color: #14602f; } #msg.bad { display: block; background: #fdecea; color: #b3261e; }
+  label.check { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 13px; }
+  ol.todo { margin: 0; padding-left: 18px; font-size: 12px; color: #34405a; } ol.todo li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<header class="pg">
+  <h1>Sistema fictício - Cadastro de clientes</h1>
+  <span>Alvo dos testes do runner (CTs do PBI 21081).</span>
+  <a href="./board.html" target="_blank" rel="noopener">Abrir o board simulado</a>
+</header>
+<div class="layout">
+  <main>
+    <section class="card">
+      <h2>Cadastro de cliente</h2>
+      <p class="hint">Preencha e salve. Os defeitos abaixo (painel ao lado) fazem CTs do PBI 21081 reprovarem de propósito.</p>
+      <form id="form" novalidate>
+        <div class="grid">
+          <div class="field"><label for="nome">Nome completo</label><input id="nome" name="nomeCompleto"></div>
+          <div class="field"><label for="cpf">CPF</label><input id="cpf" name="cpf" maxlength="14"><div class="err" id="cpf-err"></div></div>
+          <div class="field"><label for="email">E-mail</label><input id="email" name="email" type="email"><div class="err" id="email-err"></div></div>
+          <div class="field"><label for="tel">Telefone</label><input id="tel" name="telefone" type="tel"></div>
+          <div class="field"><label for="cnpj">CNPJ (empresa)</label><input id="cnpj" name="cnpj"></div>
+          <div class="field"><label for="cep">CEP</label><input id="cep" name="cep"></div>
+        </div>
+        <div style="margin-top:14px"><button class="pg-btn" id="save" type="submit">Salvar</button></div>
+        <div id="msg" role="status"></div>
+      </form>
+    </section>
+  </main>
+  <aside>
+    <section class="card">
+      <h2>Defeitos de demonstração</h2>
+      <p class="hint">Ligue para reproduzir falhas reais durante a execução.</p>
+      <label class="check"><input type="checkbox" id="bug-500"> Serviço indisponível mostra erro técnico (HTTP 500) — reprova o CT 18004 e gera erros de console/rede</label>
+      <label class="check"><input type="checkbox" id="bug-email"> Aceitar e-mail inválido sem mensagem — reprova o CT 18003</label>
+      <label class="check"><input type="checkbox" id="bug-save"> Salvar não grava nem confirma — reprova o CT 18001</label>
+    </section>
+    <section class="card">
+      <h2>Como usar</h2>
+      <ol class="todo">
+        <li>No board simulado, abra o <b>PBI 21081</b>, o FAB &gt; <b>Executar Testes</b> &gt; Run (Target) &gt; este sistema.</li>
+        <li>Aqui, abra o runner (botão flutuante) e inicie a execução.</li>
+        <li>Siga os passos dos CTs; ligue um defeito e reprove o passo para criar <b>Bug</b> ou <b>Fix</b>.</li>
+      </ol>
+    </section>
+  </aside>
+</div>
+<script type="module" src="./sistema.js"></script>
+</body>
+</html>

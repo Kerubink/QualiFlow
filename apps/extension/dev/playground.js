@@ -28,6 +28,7 @@ bind('#o-lat', 'latencyMs', 'number');
 bind('#o-att', 'attachmentMode');
 bind('#o-save', 'saveFails', 'check');
 bind('#o-bug', 'bugFails', 'check');
+bind('#o-draft', 'draftFails', 'check');
 
 $('#reset').addEventListener('click', () => {
     Object.assign(devConfig, DEFAULT_CONFIG);
