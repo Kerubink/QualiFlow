@@ -556,7 +556,7 @@ export function detectFieldKind(attrs = {}) {
     if (SKIP_TYPES.has(type)) return null;
 
     const autocomplete = String(attrs.autocomplete || '').toLowerCase();
-    const sources = [attrs.name, attrs.id, attrs.dataTestId, attrs.placeholder, attrs.ariaLabel, attrs.labelText];
+    const sources = [attrs.name, attrs.controlName, attrs.id, attrs.dataTestId, attrs.placeholder, attrs.ariaLabel, attrs.labelText, attrs.title];
 
     if (type === 'password') {
         if (autocomplete === 'new-password') return FIELD_KINDS.PASSWORD;

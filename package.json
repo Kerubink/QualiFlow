@@ -1,0 +1,11 @@
+{
+  "name": "qualiflow",
+  "private": true,
+  "description": "Monorepo QualiFlow: scripts de verificacao delegam para apps/extension e apps/api",
+  "scripts": {
+    "lint": "npm --prefix apps/extension run lint",
+    "typecheck": "npm --prefix apps/extension run typecheck && python3 -m compileall -q apps/api/src",
+    "build": "npm --prefix apps/extension run build",
+    "test": "npm --prefix apps/extension test && cd apps/api && . .venv/bin/activate && pytest -q"
+  }
+}
