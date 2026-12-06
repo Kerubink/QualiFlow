@@ -9,6 +9,9 @@ const LAYER_ID = 'qualiflow-autofill-layer';
 const ICON_SIZE = 22;
 const ICON_GAP = 6;
 const SCAN_DEBOUNCE_MS = 150;
+const RESCAN_MS = 2000;
+
+const FIELD_WRAPPERS = 'mat-form-field, .mat-mdc-form-field, .mat-form-field, .p-float-label, .p-field, .form-group, .form-floating, .ant-form-item, .field, .form-field, .form-control-wrapper';
 
 const WAND_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8L19 13M17.8 6.2L19 5M3 21l9-9M12.2 6.2L11 5"></path></svg>';
 
@@ -17,6 +20,7 @@ let suspended = false;
 let layer = null;
 let observer = null;
 let scanTimer = null;
+let rescanInterval = null;
 let rafPending = false;
 /** @type {Map<HTMLInputElement|HTMLTextAreaElement, {kind: string, icon: HTMLButtonElement}>} */
 const tracked = new Map();
@@ -56,6 +60,14 @@ function labelTextFor(el) {
         );
         if (sibling && sibling.tagName === 'LABEL' && !belongsToOther) parts.push(sibling.textContent);
     }
+    // Angular Material, PrimeNG, Bootstrap, Ant: o rotulo fica no wrapper do campo (mat-label nao e <label for>).
+    if (parts.length === 0) {
+        const wrapper = el.closest(FIELD_WRAPPERS);
+        if (wrapper && wrapper.querySelectorAll('input, textarea, select').length === 1) {
+            const label = wrapper.querySelector('label, mat-label, .mat-mdc-floating-label, .mat-form-field-label');
+            if (label) parts.push(label.textContent);
+        }
+    }
     return parts.join(' ').trim().slice(0, 120);
 }
 
@@ -68,6 +80,9 @@ function readAttrs(el) {
         ariaLabel: el.getAttribute('aria-label'),
         autocomplete: el.getAttribute('autocomplete'),
         dataTestId: el.getAttribute('data-testid') || el.getAttribute('data-test') || el.getAttribute('data-cy'),
+        // Angular: formControlName/ngModel nao viram `name`; o ng-reflect-* so existe em modo dev.
+        controlName: el.getAttribute('formcontrolname') || el.getAttribute('ng-reflect-name') || el.getAttribute('ng-reflect-form-control-name') || el.getAttribute('data-field') || el.getAttribute('data-name'),
+        title: el.getAttribute('title'),
         labelText: labelTextFor(el),
         maxLength: el.maxLength > 0 ? el.maxLength : undefined,
         readOnly: el.readOnly,
@@ -222,10 +237,19 @@ function scheduleReposition() {
     requestAnimationFrame(repositionAll);
 }
 
+/** input/textarea do documento, inclusive dentro de Shadow DOM aberto (Web Components, Ionic, Angular Elements). */
+function collectFields(root = document, out = []) {
+    root.querySelectorAll('input, textarea').forEach((el) => out.push(el));
+    root.querySelectorAll('*').forEach((host) => {
+        if (host.shadowRoot && !isOwnUi(host)) collectFields(host.shadowRoot, out);
+    });
+    return out;
+}
+
 function scan() {
     scanTimer = null;
     if (!enabled) return;
-    const fields = document.querySelectorAll('input, textarea');
+    const fields = collectFields();
     const seen = new Set();
     fields.forEach((el) => {
         const kind = classify(el);
@@ -270,11 +294,13 @@ export function startAutofill() {
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: ['type', 'name', 'id', 'placeholder', 'disabled', 'readonly', 'style', 'class', 'hidden']
+        attributeFilter: ['type', 'name', 'id', 'placeholder', 'disabled', 'readonly', 'style', 'class', 'hidden', 'formcontrolname', 'aria-label', 'autocomplete']
     });
     window.addEventListener('scroll', scheduleReposition, true);
     window.addEventListener('resize', scheduleReposition);
     document.addEventListener('focusin', scheduleScan);
+    // Rede de seguranca: frameworks que montam campos em Shadow DOM ou fora do alcance do observer.
+    rescanInterval = setInterval(scheduleScan, RESCAN_MS);
     scan();
 }
 
@@ -285,6 +311,8 @@ export function stopAutofill() {
     observer = null;
     clearTimeout(scanTimer);
     scanTimer = null;
+    clearInterval(rescanInterval);
+    rescanInterval = null;
     window.removeEventListener('scroll', scheduleReposition, true);
     window.removeEventListener('resize', scheduleReposition);
     document.removeEventListener('focusin', scheduleScan);

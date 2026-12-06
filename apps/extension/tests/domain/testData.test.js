@@ -276,3 +276,10 @@ test('senha: so em campos de nova senha / confirmacao', () => {
     assert.equal(detectFieldKind({ type: 'password', name: 'cpf' }), null);
     assert.equal(detectFieldKind({ type: 'password', autocomplete: 'current-password', labelText: 'Senha' }), null);
 });
+
+test('detectFieldKind reconhece campos Angular (formControlName e title)', () => {
+    assert.equal(detectFieldKind({ controlName: 'cpf' }), FIELD_KINDS.CPF);
+    assert.equal(detectFieldKind({ controlName: 'numeroCnpj' }), FIELD_KINDS.CNPJ);
+    assert.equal(detectFieldKind({ title: 'Telefone celular' }), FIELD_KINDS.PHONE);
+    assert.equal(detectFieldKind({ controlName: 'descricao' }), null);
+});
