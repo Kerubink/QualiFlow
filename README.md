@@ -1,5 +1,7 @@
 # QualiFlow
 
+[![CI](https://github.com/Kerubink/QualiFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Kerubink/QualiFlow/actions/workflows/ci.yml)
+
 **Gerador de casos de teste com IA para Azure DevOps e Jira.**
 
 QualiFlow é uma extensão de navegador que integra geração de cenários de teste com IA (Gemini, Groq, Copilot) direto na ferramenta de work tracking que sua equipe já usa. Crie, revise, parametrize e reutilize casos de teste sem sair do board.
