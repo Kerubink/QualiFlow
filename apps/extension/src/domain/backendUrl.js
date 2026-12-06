@@ -27,16 +27,6 @@ export function parseBackendUrl(rawValue) {
 
 // Versao tolerante (usada em runtime): URL invalida cai silenciosamente na padrao.
 export function normalizeBackendUrl(rawValue) {
-    const value = String(rawValue || '').trim();
-    if (!value) return DEFAULT_BACKEND_URL;
-
-    try {
-        const parsed = new URL(value);
-        if (!['http:', 'https:'].includes(parsed.protocol)) {
-            return DEFAULT_BACKEND_URL;
-        }
-        return `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, '');
-    } catch {
-        return DEFAULT_BACKEND_URL;
-    }
+    const result = parseBackendUrl(rawValue);
+    return result.ok ? result.url : DEFAULT_BACKEND_URL;
 }
