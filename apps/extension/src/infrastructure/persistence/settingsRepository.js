@@ -8,7 +8,8 @@ export const SETTINGS_KEYS = [
     'geminiKey', 'geminiModel',
     'qaEmail', 'qaTag', 'runnerEnabled', 'selectedAi', 'selectedBoard',
     'copilotToken', 'copilotSessionToken', 'copilotBackendUrl', 'copilotModel',
-    'groqKey', 'groqModel'
+    'groqKey', 'groqModel',
+    'agentSkills'
 ];
 
 export function getSettings() {

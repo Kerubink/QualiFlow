@@ -1,6 +1,7 @@
 """Casos de uso de Azure DevOps. As rotas falam com este servico, nunca com o cliente REST."""
 from ...shared.scenario_params import ensure_scenario_params_default
 from ..domain.deploy_validation import build_deploy_report
+from ..domain.estimation import build_sprint_estimation
 from ..domain.iterations import normalize_iteration_path
 from ...shared.log import log_calls
 
@@ -42,6 +43,15 @@ class AzureBoardService:
         normalized_path = normalize_iteration_path(iteration_path, project)
         mapped = self._gateway.fetch_deploy_work_items(access_token, org_url, project, normalized_path)
         return build_deploy_report(normalized_path, mapped)
+
+    def get_sprint_estimation(self, access_token, org_url, project, iteration_path):
+        """Cards da sprint sem story point (a estimar) e os ja pontuados (referencia). So leitura."""
+        if not iteration_path:
+            raise RuntimeError('Iteration/Sprint nao informada.')
+
+        normalized_path = normalize_iteration_path(iteration_path, project)
+        raw = self._gateway.fetch_sprint_raw_items(access_token, org_url, project, normalized_path)
+        return build_sprint_estimation(normalized_path, raw, org_url, project)
 
     def get_test_runner_cards(self, access_token, org_url, project, search_query=None):
         return self._gateway.get_test_runner_cards(access_token, org_url, project, search_query)
@@ -92,6 +102,9 @@ class AzureBoardService:
     def update_work_items_state(self, access_token, org_url, project, ids, new_state):
         return self._gateway.update_work_items_state(access_token, org_url, project, ids, new_state)
 
+    def update_work_items_assignee(self, access_token, org_url, project, ids, assigned_to):
+        return self._gateway.update_work_items_assignee(access_token, org_url, project, ids, assigned_to)
+
     def add_attachment(
         self, access_token, org_url, project, run_id, result_id, file_name, base64_content, comment=None
     ):
@@ -103,3 +116,8 @@ class AzureBoardService:
         """Garante valor padrao para os parametros @campo do cenario antes de salvar no Azure."""
         ensure_scenario_params_default(item)
         return self._gateway.create_test_case(access_token, org_url, project, item, parent_data)
+
+    def update_test_case(self, access_token, org_url, project, item, parent_data=None):
+        """Atualiza um Test Case existente (item.id_original) com titulo, passos, Gherkin e parametros do cenario."""
+        ensure_scenario_params_default(item)
+        return self._gateway.update_test_case(access_token, org_url, project, item, parent_data)

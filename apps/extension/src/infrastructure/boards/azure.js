@@ -44,6 +44,16 @@ export async function azureCreateTestCase(item, settings, parentData) {
 	return body.data;
 }
 
+export async function azureUpdateTestCase(item, settings, parentData) {
+	const body = await callBoardBackend(
+		"azure",
+		"/api/board/azure/test-case-update",
+		{ orgUrl: settings.azureOrg, project: settings.azureProject, item, parentData },
+		settings
+	);
+	return body.data;
+}
+
 export async function azureGetQaDashboard(settings) {
 	const body = await callBoardBackend(
 		"azure",
@@ -69,6 +79,15 @@ export async function azureUpdateWorkItemsState(ids, newState, settings) {
 		"azure",
 		"/api/board/azure/work-items-state",
 		{ orgUrl: settings.azureOrg, project: settings.azureProject, ids, newState },
+		settings
+	);
+}
+
+export async function azureUpdateWorkItemsAssignee(ids, assignedTo, settings) {
+	return callBoardBackend(
+		"azure",
+		"/api/board/azure/work-items-assignee",
+		{ orgUrl: settings.azureOrg, project: settings.azureProject, ids, assignedTo },
 		settings
 	);
 }
@@ -196,6 +215,17 @@ export async function azureGetProjectIterations(settings) {
 		"azure",
 		"/api/board/azure/project-iterations",
 		{ orgUrl: settings.azureOrg, project: settings.azureProject },
+		settings
+	);
+	return body.data;
+}
+
+// So leitura: cards da sprint sem story point (a estimar) e os ja pontuados (referencia).
+export async function azureGetSprintEstimation(settings, iterationPath) {
+	const body = await callBoardBackend(
+		"azure",
+		"/api/board/azure/sprint-estimation",
+		{ orgUrl: settings.azureOrg, project: settings.azureProject, iterationPath },
 		settings
 	);
 	return body.data;

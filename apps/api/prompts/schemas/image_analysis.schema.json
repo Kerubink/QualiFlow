@@ -1,0 +1,40 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Analise das imagens de apoio da geracao",
+  "description": "Formato retornado pelo prompt image_analysis.j2: o que cada imagem (print do QA ou imagem do card) mostra e o que ela implica para os testes.",
+  "type": "object",
+  "required": ["images"],
+  "properties": {
+    "overall": { "type": ["string", "null"] },
+    "images": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["index", "summary"],
+        "properties": {
+          "index": { "type": "integer" },
+          "name": { "type": ["string", "null"] },
+          "summary": { "type": "string" },
+          "visible_elements": { "type": ["array", "null"], "items": { "type": "string" } },
+          "rules_or_flows": { "type": ["array", "null"], "items": { "type": "string" } },
+          "test_ideas": { "type": ["array", "null"], "items": { "type": "string" } }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "overall": "string (o que as imagens mostram em conjunto e como se relacionam com o card)",
+      "images": [
+        {
+          "index": 1,
+          "name": "nome da imagem",
+          "summary": "string (tela ou diagrama mostrado, em 1 a 2 frases)",
+          "visible_elements": ["rotulos, botoes, campos, colunas, valores e mensagens que aparecem"],
+          "rules_or_flows": ["regra de negocio, fluxo ou estado que a imagem evidencia"],
+          "test_ideas": ["cenario de teste que a imagem sugere"]
+        }
+      ]
+    }
+  ]
+}

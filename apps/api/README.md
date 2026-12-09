@@ -56,6 +56,7 @@ A logica de prompt engineering (decomposicao da historia, geracao em lotes, matr
 pos-processamento de steps BDD) tambem foi movida para `src/generation/` (pipeline em `application/generation_service.py`, regras puras em `domain/`), para nao
 ficar exposta no bundle da extensao.
 
+- `POST /api/scenarios/generate` aceita `images` opcional: ate 6 `{ name, source: "upload"|"card", dataUrl }` (PNG/JPEG em data URL, ate ~1,5 MB cada; invalidas sao descartadas). Elas sao lidas uma vez (Gemini ou Copilot SDK) e a analise entra no planejamento e nos lotes; provedor sem visao ou falha na leitura nao derruba a geracao e o resultado traz `notices`. Tambem podem vir `reused_tests` (CTs existentes que ja cobrem o pedido).
 - `POST /api/scenarios/generate`: gera cenarios (decomposicao -> lotes -> RTM), resposta
   em streaming NDJSON (uma linha JSON por evento: `progress`, `result` ou `error`).
 - `POST /api/scenarios/adapt`: adapta cenarios copiados para um novo card, mesmo formato
@@ -90,9 +91,9 @@ ate `status: "completed"` com um `sessionToken`.
 
 Endpoints de board (todos exigem `Authorization: Bearer <sessionToken>` do provedor
 correspondente): `/api/board/azure/*` (work-item, tags, dashboard, test-case-analytics,
-support-cards, project-iterations, deploy-validation, test-runner-cards,
+support-cards, project-iterations, deploy-validation, sprint-estimation (so leitura: cards da sprint sem story point + referencia ja pontuada; `iterationPath`), test-runner-cards,
 test-cases-for-work-item, test-points, test-run, run-results, adhoc-results,
-test-result (aceita `durationMs` opcional, total e por passo), complete-run, bug, work-items-state, attachment, test-case) e
+test-result (aceita `durationMs` opcional, total e por passo), complete-run, bug, work-items-state, test-case-update (atualiza um Test Case existente; `item.id_original`), work-items-assignee (troca o responsavel dos CTs; ids + assignedTo), attachment, test-case) e
 `/api/board/jira/*` (issue, test-case).
 
 `POST /api/board/azure/test-points` aceita `workItemId` opcional: se nenhum dos casos estiver em uma
@@ -103,6 +104,43 @@ suite, cria a suite de requisito do PBI no Test Plan ativo mais recente (os caso
 `expectedBehavior`, `technicalDetails`, `reproSteps` e `attachments`; os campos customizados do tipo sao descobertos pelo
 rotulo. `POST /api/failures/draft` (`selectedAi`, `kind` = `bug|fix`, `workItem`, `failures`, `aiSettings`) devolve o
 rascunho por IA (`report`); com varias falhas o relatorio e consolidado.
+
+`POST /api/estimates/suggest` (`selectedAi`, `cards` ate 8 com `id`, `title`, `type`, `description`, `acceptance_criteria`, `technical_detail`, `existing_test_count`; `reference` opcional com cards ja pontuados; `aiSettings`) devolve `estimates` com `storyPoints` (escala 1-21 de Fibonacci, ajustada ao valor mais proximo), `confidence`, `estimatedTestCases`, `testEffortHours`, `rationale` e `risks`. So le: nunca grava no board.
+
+`POST /api/assistant/chat` e o assistente de QA do runner: recebe `selectedAi`, `aiSettings`, `context` (card, CT atual com passos
+e anotacoes, progresso da run, ambiente, erros de console e notas) e `messages` (historico `{role: user|assistant, text}`; a
+ultima precisa ser do QA, ate 14 sao usadas) e devolve `{ success, reply }` com texto livre em pt-BR. O backend nao guarda
+conversa: o cliente reenvia o contexto a cada mensagem. O prompt (`prompts/system/runner_assistant.j2`) manda so aconselhar,
+nao inventar dados fora do contexto e usar dados ficticios; `400 INVALID_BODY` para historico invalido.
+
+### Agente de execucao de testes (`/api/agent/*`)
+
+`POST /api/agent/step` devolve a **proxima acao** do agente para o passo atual de um CT. Nao guarda estado: a extensao executa
+a acao na pagina e reenvia tudo a cada turno. Body: `selectedAi`, `aiSettings`, `context` (`workItem`, `testCase` com
+`currentStepOrder` e passos, `run`, `humanNotes` com dados/orientacoes do QA), `observation` (`url`, `title`, `text`, `alerts`,
+`scroll`, ate 150 `elements` com `id/tag/role/type/name/value/checked/disabled/required/secret/href` e `screenshot` opcional em
+data URL jpeg/png de ate ~1,5 MB), `history` (ultimas 12 acoes com `result`) e `skills`. Resposta: `{ success, step }` com
+`thought`, `action` (`click|type|select|check|press|scroll|wait|navigate|ask_human|verdict|done`), `target`, `text`, `value`,
+`key`, `direction`, `ms` (ate 5000), `url`, `question`, `verdict` (`passed|failed|blocked`), `evidence` e `risk`
+(`none|destructive|sensitive`). `verdict` conclui o passo; `done` encerra o CT. A resposta e validada por
+`prompts/schemas/agent_action.schema.json` (fora do schema: `invalid_json_response`) e normalizada: alvo inexistente, campo
+obrigatorio ausente ou digitar em campo `secret` viram `ask_human` (o QA ajuda em vez de a execucao quebrar). O valor de campos
+`secret` (ou `type=password`) e descartado antes de ir ao modelo. `400 INVALID_BODY` para entrada invalida; Copilot exige sessao
+GitHub.
+
+`GET /api/agent/capabilities?selectedAi=` informa `{ provider, vision, nativeSkills, mode }`: `vision` e `true` no Gemini e no
+Copilot em modo SDK (Groq e Copilot `http-direct` nao recebem captura de tela; o prompt avisa e o agente usa so o DOM) e
+`nativeSkills` so no Copilot SDK.
+
+**Skills do QA** tambem acompanham os demais pedidos de IA (`/api/scenarios/generate`, `/api/scenarios/adapt`, `/api/coverage/evaluate`, `/api/assistant/chat`, `/api/failures/draft`, `/api/copilot/generate|evaluate`): em `aiSettings.skills` (ou `skills` nas rotas `/api/copilot/*`), com a mesma validacao; o gateway as anexa ao prompt (bloco `SKILLS DO QA`, abaixo das regras e do formato de saida). No agente chegam em `skills: [{ name, description, content }]` (ate 10; `name` em `a-z0-9-`, descricao ate 300 e conteudo
+ate 200000 caracteres cada, 300000 no total; malformada = `400`). Nao sao persistidas no backend: ficam so na extensao e valem apenas
+durante a requisicao. Entram **inline no prompt** para qualquer provedor (bloco `SKILLS DO QA`, que nao sobrepoe as regras de
+seguranca) e, no Copilot SDK, **tambem como skills nativas** do runtime: o backend grava `<tmp>/<nome>/SKILL.md` em um
+diretorio temporario, passa em `skill_directories` (+ `enable_skills`) e o apaga ao final. A captura de tela vai como anexo
+`blob` no SDK e como `inline_data` no Gemini.
+
+O **modo SDK do Copilot** (`COPILOT_MODE=sdk`, padrao) exige `pip install -r requirements.txt`; sem o pacote
+`github-copilot-sdk` o backend cai em `http-direct`, que nao aceita imagem nem skills nativas.
 
 `POST /api/board/azure/bug` aceita, alem de `title`/`comment`/`testCaseId`/`workItemId`, `severity` (`critical|high|medium|low`;
 ignorada se invalida; se o processo do projeto nao tiver o campo, o bug e criado sem ela) e `attachments`

@@ -13,7 +13,8 @@ from src.generation.infrastructure.prompts import PromptCatalog
 prompts = PromptCatalog()
 
 SCHEMA_NAMES = [
-    "qa_test_case.schema.json", "qa_test_debug.schema.json", "resumo_executivo.schema.json", "failure_report.schema.json"
+    "qa_test_case.schema.json", "qa_test_debug.schema.json", "resumo_executivo.schema.json", "failure_report.schema.json",
+    "agent_action.schema.json", "image_analysis.schema.json", "sprint_estimate.schema.json"
 ]
 
 
@@ -118,3 +119,17 @@ def test_generate_scenarios_with_copilot_accepts_valid_response():
         github_token="fake-token",
     )
     assert result == example
+
+
+def test_prefixo_reg_e_valido_e_nao_vira_func_reg():
+    from src.generation.domain.scenarios import normalize_title
+    from src.generation.domain.planning import prefix_for_type
+    assert normalize_title("REG - CRM Contratos - Coluna valor hora", 0) == "REG - CRM Contratos - Coluna valor hora"
+    assert normalize_title("[REG] Project - Alocacao", 1) == "REG - Project - Alocacao"
+    assert prefix_for_type("Regression") == "REG"
+
+
+def test_prompts_tratam_foco_como_restricao_e_citam_reg():
+    from src.generation.infrastructure import prompt_registry
+    text = (prompt_registry._PROMPTS_DIR / "system" / "batch_generation.j2").read_text(encoding="utf-8")
+    assert "RESTRICAO OBRIGATORIA" in text and "REG" in text

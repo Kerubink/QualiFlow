@@ -3,6 +3,7 @@ import { annotateAndAttachEvidence } from './evidenceFlow.js';
 import { UPLOAD_MAX_ATTEMPTS, addAndUploadEvidence, buildEvidenceFileName, getEvidenceKey, uploadEvidenceToAzure } from './evidenceUpload.js';
 import { hideQualiFlowUiForCapture, removeRecordingFloatingBar, showQualiFlowUiAfterCapture, showRecordingFloatingBar, waitForUiHidden } from './screenCapture.js';
 import { captureBrowserTab, captureDisplay, imageFromPasteEvent, pickImageFile, readClipboardImage } from './captureSources.js';
+import { openEvidenceViewer } from './evidenceViewer.js';
 import { formatDuration } from '../../../domain/runTimer.js';
 
 export function openEvidencePanel(tc, stepIdx) {
@@ -255,6 +256,13 @@ export function renderEvidenceList(list, key) {
           </div>
         </div>
     `).join('');
+
+    container.querySelectorAll('img.qualiflow-run-ev-media, video.qualiflow-run-ev-media').forEach((media, i) => {
+        if (media.tagName === 'IMG') {
+            media.title = 'Clique para ampliar';
+            media.addEventListener('click', () => openEvidenceViewer(list, i));
+        }
+    });
 
     container.querySelectorAll('.qe-del-btn').forEach(b => {
         b.onclick = () => {

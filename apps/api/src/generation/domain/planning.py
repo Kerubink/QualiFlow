@@ -8,7 +8,7 @@ PREFIX_BY_TYPE = {
     "API": "INT",
     "Performance/Load": "PERF",
     "Accessibility": "ACC",
-    "Regression": "FUNC",
+    "Regression": "REG",
 }
 
 

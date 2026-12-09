@@ -35,6 +35,7 @@ export function generateScenarios(request, { getSettings, scenarioGateway }, rep
                 userFocus: request.userFocus,
                 technicalDetail: request.technicalDetail,
                 generationSettings: request.generationSettings,
+                images: request.images,
                 onProgress: reportProgress
             });
         }

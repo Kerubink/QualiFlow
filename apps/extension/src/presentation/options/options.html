@@ -266,6 +266,37 @@
               <div class="description status-text is-info" id="groq-models-status" role="status" aria-live="polite"></div>
             </div>
           </div>
+        
+          <div class="section-header skills-header">
+            <h2>Skills do QA (usadas por toda a IA)</h2>
+            <p>Orientações em texto (formato SKILL.md) que a IA segue em tudo o que faz (geração e adaptação de casos, cobertura, assistente, bug/fix e agente de execução): dados de teste, regras do seu sistema, como lidar com login. Vão em cada pedido à IA (e, no Copilot, também como skills nativas do runtime). Ficam só neste navegador; nunca coloque senhas ou chaves aqui.</p>
+          </div>
+
+          <div class="card">
+            <h3 class="subsection-title" id="skill-form-title">Nova skill</h3>
+            <div class="form-group">
+              <label for="skill-name">Nome (minúsculas, números e hífen)</label>
+              <input type="text" id="skill-name" placeholder="Ex: regras-do-cadastro" maxlength="41">
+            </div>
+            <div class="form-group">
+              <label for="skill-description">Descrição (quando usar)</label>
+              <input type="text" id="skill-description" placeholder="Ex: Use ao testar o cadastro de clientes" maxlength="300">
+            </div>
+            <div class="form-group">
+              <label for="skill-content">Conteúdo</label>
+              <textarea id="skill-content" rows="8" placeholder="- O CPF de teste do sistema é ...&#10;- O botão Salvar só habilita com todos os campos obrigatórios"></textarea>
+            </div>
+            <div class="skill-actions">
+              <button type="button" id="skill-save" class="btn btn-primary">Salvar skill</button>
+              <button type="button" id="skill-cancel" class="btn" hidden>Cancelar edição</button>
+              <label class="btn" for="skill-import">Importar SKILL.md ou .zip</label>
+              <input type="file" id="skill-import" accept=".md,.zip,text/markdown,text/plain,application/zip" hidden>
+              <button type="button" id="skill-starters" class="btn">Instalar skills de exemplo</button>
+            </div>
+          </div>
+
+          <h3 class="subsection-title" id="skill-list-title">Skills instaladas</h3>
+          <ul id="skill-list" class="project-list" aria-labelledby="skill-list-title"></ul>
         </section>
 
         <!-- ======================= -->
@@ -297,7 +328,6 @@
             <!-- Projetos serão renderizados aqui via JS -->
           </ul>
         </section>
-
         <!-- Fixed Footer Actions -->
         <div class="footer-actions">
           <div class="status-message" id="status-message" role="status" aria-live="polite"></div>

@@ -671,3 +671,69 @@
 .qualiflow-uistyle-table { width: 100%; border-collapse: collapse; font-size: var(--qf-text-2xs); }
 .qualiflow-uistyle-table th, .qualiflow-uistyle-table td { padding: 2px 4px; border-bottom: 1px solid var(--qf-border); text-align: left; }
 .qualiflow-uitoolbar { width: 420px; }
+
+/* ---------- Assistente de QA (chat) ---------- */
+.qualiflow-assistant { width: 380px; height: min(70vh, 560px); resize: both; }
+.qualiflow-ai-context { padding: var(--qf-space-1) var(--qf-space-3); border-bottom: 1px solid var(--qf-border); color: var(--qf-text-subtle); font-size: var(--qf-text-2xs); }
+.qualiflow-ai-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--qf-space-2); padding: var(--qf-space-3); overflow-y: auto; }
+.qualiflow-ai-empty { margin: 0; line-height: 1.5; }
+.qualiflow-ai-msg { display: flex; }
+.qualiflow-ai-msg.is-user { justify-content: flex-end; }
+.qualiflow-ai-bubble { max-width: 92%; padding: var(--qf-space-2) var(--qf-space-3); border: 1px solid var(--qf-border); border-radius: var(--qf-radius-md); background: var(--qf-surface); color: var(--qf-text); font-size: var(--qf-text-sm); line-height: 1.45; overflow-wrap: anywhere; user-select: text; }
+.qualiflow-ai-msg.is-user .qualiflow-ai-bubble { border-color: var(--qf-accent); background: var(--qf-accent-soft); color: var(--qf-accent-text); white-space: pre-wrap; }
+.qualiflow-ai-bubble p { margin: 0 0 var(--qf-space-1); }
+.qualiflow-ai-bubble ul { margin: var(--qf-space-1) 0; padding-left: 1.3em; }
+.qualiflow-ai-bubble code { font-family: var(--qf-font-mono); font-size: 0.92em; }
+.qualiflow-ai-bubble.is-pending { color: var(--qf-text-subtle); font-style: italic; }
+.qualiflow-ai-bubble.is-error { border-color: var(--qf-danger); color: var(--qf-danger-text); }
+.qualiflow-ai-tools { display: flex; gap: var(--qf-space-3); margin-top: var(--qf-space-1); }
+.qualiflow-ai-quick { display: flex; flex-wrap: wrap; gap: var(--qf-space-1); padding: var(--qf-space-2) var(--qf-space-3); border-top: 1px solid var(--qf-border); }
+.qualiflow-ai-quick .qualiflow-hub-btn:disabled { opacity: 0.5; cursor: default; }
+.qualiflow-ai-opt { display: flex; align-items: center; gap: var(--qf-space-2); padding: 0 var(--qf-space-3) var(--qf-space-1); color: var(--qf-text-muted); font-size: var(--qf-text-2xs); }
+.qualiflow-ai-form { display: flex; gap: var(--qf-space-2); align-items: flex-end; padding: var(--qf-space-2) var(--qf-space-3) var(--qf-space-3); }
+.qualiflow-ai-form textarea { flex: 1; resize: none; }
+
+/* ---------- Agente de execucao ---------- */
+.qualiflow-agent { width: 420px; }
+.qualiflow-agent-status { margin-left: var(--qf-space-2); padding: 1px var(--qf-space-2); border: 1px solid var(--qf-border-strong); border-radius: var(--qf-radius-pill); color: var(--qf-text-muted); font-size: var(--qf-text-2xs); font-weight: var(--qf-weight-semibold); }
+.qualiflow-agent-status[data-state="awaiting_approval"], .qualiflow-agent-status[data-state="awaiting_human"], .qualiflow-agent-status[data-state="awaiting_verdict"] { border-color: var(--qf-warning); color: var(--qf-warning-text); }
+.qualiflow-agent-status[data-state="error"] { border-color: var(--qf-danger); color: var(--qf-danger-text); }
+.qualiflow-agent-controls { display: flex; flex-wrap: wrap; gap: var(--qf-space-1); padding: var(--qf-space-2) var(--qf-space-3); border-bottom: 1px solid var(--qf-border); }
+.qualiflow-agent-controls button:disabled { opacity: 0.5; cursor: default; }
+.qualiflow-agent-card { display: flex; flex-direction: column; gap: var(--qf-space-2); margin: var(--qf-space-2) var(--qf-space-3); padding: var(--qf-space-3); border: 1px solid var(--qf-warning); border-radius: var(--qf-radius-md); background: var(--qf-surface); color: var(--qf-text); font-size: var(--qf-text-sm); }
+.qualiflow-agent-card textarea { resize: vertical; }
+.qualiflow-agent-warn { color: var(--qf-warning-text); font-size: var(--qf-text-xs); }
+.qualiflow-agent-actions { display: flex; flex-wrap: wrap; gap: var(--qf-space-1); }
+.qualiflow-agent-line { display: flex; gap: var(--qf-space-2); color: var(--qf-text-soft); font-size: var(--qf-text-xs); line-height: 1.4; overflow-wrap: anywhere; }
+.qualiflow-agent-line.is-thought { color: var(--qf-text-subtle); font-style: italic; }
+.qualiflow-agent-line.is-error { color: var(--qf-danger-text); }
+.qualiflow-agent-line.is-action { color: var(--qf-text); font-weight: var(--qf-weight-semibold); }
+.qualiflow-agent-line.is-verdict { color: var(--qf-accent-text); font-weight: var(--qf-weight-semibold); }
+
+/* Lista de skills nas configuracoes de IA */
+.qualiflow-skill-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.qualiflow-skill-item { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.qualiflow-skill-item .qualiflow-run-proj-info { flex: 1 1 200px; min-width: 0; }
+.qualiflow-skill-item label { font-size: 12px; display: inline-flex; align-items: center; gap: 4px; }
+
+/* Anexos clicaveis + visualizador de evidencias em tela cheia */
+button.qualiflow-run-ev-chip { cursor: pointer; font-family: inherit; }
+button.qualiflow-run-ev-chip:hover { border-color: var(--ev-c); }
+.qualiflow-run-ev-thumb { width: 40px; height: 26px; object-fit: cover; border-radius: 3px; border: 1px solid var(--qf-border); }
+img.qualiflow-run-ev-media { cursor: zoom-in; }
+.qualiflow-ev-viewer { position: fixed; inset: 0; z-index: 2147483100; display: flex; flex-direction: column; background: rgba(0, 0, 0, 0.88); }
+.qualiflow-ev-viewer-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; color: #fff; font-size: 13px; }
+.qualiflow-ev-viewer-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qualiflow-ev-viewer-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 12px 16px; }
+.qualiflow-ev-viewer-media { max-width: 100%; max-height: 100%; object-fit: contain; background: #000; }
+.qualiflow-ev-viewer-empty { color: #fff; }
+.qualiflow-ev-viewer-nav { flex: 0 0 auto; width: 40px; height: 64px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.15); color: #fff; font-size: 28px; cursor: pointer; }
+.qualiflow-ev-viewer-nav:hover { background: rgba(255, 255, 255, 0.3); }
+
+.qualiflow-run-param { padding: 0 var(--qf-space-1); border-radius: var(--qf-radius-sm, 4px); background: var(--qf-accent-soft); color: var(--qf-accent-text); font-weight: var(--qf-weight-semibold); }
+.qualiflow-run-step-ev { padding: 1px var(--qf-space-2); border-radius: var(--qf-radius-pill); background: rgba(234, 179, 8, 0.16); color: #facc15; font-size: var(--qf-text-2xs); font-weight: var(--qf-weight-semibold); white-space: nowrap; }
+.qualiflow-run-params { margin-top: var(--qf-space-2); font-size: var(--qf-text-xs); }
+.qualiflow-run-params summary { cursor: pointer; color: var(--qf-text-muted, inherit); }
+.qualiflow-run-params dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px var(--qf-space-3); margin: var(--qf-space-2) 0 0; }
+.qualiflow-run-params dt { font-family: var(--qf-font-mono, monospace); color: var(--qf-accent-text); }
+.qualiflow-run-params dd { margin: 0; overflow-wrap: anywhere; }

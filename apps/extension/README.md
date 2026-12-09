@@ -111,7 +111,7 @@ Os modulos sao ES modules. Nao ha globais compartilhadas: estado comum vive em
 - `infrastructure/backend/client.js`: cliente HTTP generico (POST JSON e streaming NDJSON de
   progresso) e montagem de `aiSettings`.
 - `infrastructure/ai/*`: proxies que repassam API key (Gemini/Groq) ou a sessao GitHub
-  (Copilot) ao backend. `scenarioGateway.js` encaminha `/api/scenarios/generate` e
+  (Copilot) ao backend; `assistant.js`, `agent.js` e `failureDraft.js` cobrem o chat do runner, o agente de execucao e o rascunho de bug/fix. `scenarioGateway.js` encaminha `/api/scenarios/generate` e
   `/api/scenarios/adapt`.
 - `infrastructure/boards/*`: proxies de Azure DevOps/Jira. Login via OAuth (Microsoft Entra
   ID / Atlassian 3LO) pelo backend; o `sessionToken` fica em `azureSessionToken` /

@@ -5,9 +5,12 @@ import { createMessageRouter, mergeHandlers } from './router.js';
 import { createAiHandlers } from './handlers/ai.js';
 import { createAuthHandlers } from './handlers/auth.js';
 import { createAzureReportHandlers } from './handlers/azureReports.js';
+import { createSprintEstimationHandlers } from './handlers/sprintEstimation.js';
 import { createCardDataHandlers } from './handlers/cardData.js';
 import { createScenarioHandlers } from './handlers/scenarios.js';
 import { createTestRunnerHandlers } from './handlers/testRunner.js';
+import { createAssistantHandlers } from './handlers/assistant.js';
+import { createAgentHandlers } from './handlers/agent.js';
 
 const SUPPORT_MONITOR_ALARM_NAME = 'qualiflow-support-status-monitor';
 const SUPPORT_MONITOR_INTERVAL_MINUTES = 5;
@@ -37,7 +40,10 @@ ensureSupportMonitorAlarm();
 const handlers = mergeHandlers(
     createCardDataHandlers(deps),
     createAzureReportHandlers(deps, supportMonitor),
+    createSprintEstimationHandlers(deps),
     createTestRunnerHandlers(deps),
+    createAssistantHandlers(deps),
+    createAgentHandlers(deps),
     createAiHandlers(deps),
     createScenarioHandlers(deps),
     createAuthHandlers(deps)

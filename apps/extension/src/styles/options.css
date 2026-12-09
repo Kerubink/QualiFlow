@@ -703,3 +703,6 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+.skill-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.skills-header { margin-top: 32px; }

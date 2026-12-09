@@ -1,4 +1,4 @@
-import { getBackendUrl } from "../backend/client.js";
+import { buildSkillsPayload, getBackendUrl, relevanceText } from "../backend/client.js";
 
 function getSessionToken(settings) {
 	return (settings.copilotSessionToken || settings.copilotToken || "").trim();
@@ -49,6 +49,7 @@ export async function evaluateCoverageCopilot(cardData, settings) {
 			method: "POST",
 			body: JSON.stringify({
 				cardData,
+				skills: buildSkillsPayload(settings, relevanceText(cardData)),
 				model: settings.copilotModel || "claude-sonnet-4.5"
 			})
 		},

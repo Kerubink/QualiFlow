@@ -1,5 +1,6 @@
 import { normalizeSelectedAi } from '../domain/constants.js';
 import { hasAzureConfig, isRunnerDisabled } from '../domain/settingsRules.js';
+import { pickExecutorAssignee } from '../domain/board.js';
 
 const MSG_RUNNER_DISABLED = 'Runner indisponível no momento.';
 const MSG_INCOMPLETE_AZURE = 'Configuração incompleta do Azure.';
@@ -61,9 +62,22 @@ export async function updateTestResult({ runId, resultId, outcome, comment, step
     return deps.azure.azureUpdateTestResult(runId, resultId, outcome, comment, stepResults, settings, durationMs);
 }
 
-export async function completeTestRun({ runId, state }, deps) {
+/**
+ * Encerra o run e, se o QA tem e-mail nas configuracoes, passa a ele a responsabilidade dos CTs executados
+ * (quem escreveu o CT nem sempre e quem executou). Falha na troca de responsavel nao desfaz o encerramento.
+ */
+export async function completeTestRun({ runId, state, executedTestCaseIds = [] }, deps) {
     const settings = await runnerSettings(deps);
-    return deps.azure.azureCompleteTestRun(runId, state, settings);
+    await deps.azure.azureCompleteTestRun(runId, state, settings);
+    const assignee = pickExecutorAssignee(settings.qaEmail);
+    const ids = [...new Set(executedTestCaseIds.map(Number).filter(Number.isInteger))];
+    if (!assignee || !ids.length) return { assignee: null, reassigned: 0, reassignFailed: [] };
+    try {
+        const r = await deps.azure.azureUpdateWorkItemsAssignee(ids, assignee, settings);
+        return { assignee, reassigned: r.updated ?? 0, reassignFailed: r.failed || [] };
+    } catch (error) {
+        return { assignee, reassigned: 0, reassignFailed: ids, reassignError: error.message };
+    }
 }
 
 export async function createBugFromFailure({ title, comment, testCaseId, workItemId, severity, attachments }, deps) {

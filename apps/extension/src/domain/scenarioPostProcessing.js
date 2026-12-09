@@ -19,7 +19,11 @@ export function postProcessGeneratedScenarios(rawResponse, cardData, ensureParam
 		total_criterios: source.total_criterios || 0,
 		total_tests: source.total_tests || testCases.length,
 		coverage_analysis: source.coverage_analysis || { rtm_matrix: [], insights: '', coverage_score: '0%' },
-		test_cases: testCases
+		test_cases: testCases,
+		// CTs que o card ja tinha e cobrem o pedido (nada foi gerado para eles)
+		reused_tests: toArray(source.reused_tests),
+		// avisos do backend (ex.: provedor sem leitura de imagem)
+		notices: toArray(source.notices)
 	};
 }
 

@@ -2,7 +2,12 @@
 
 Pura (sem I/O). O escaping XML de steps_to_xml e parte do contrato com o Azure -- preserve-o.
 """
+import html
 import re
+
+# Marcador que steps_to_xml grava na acao dos passos que exigem evidencia (o runner o mostra como selo, nao como texto).
+EVIDENCE_MARKER = '📸 [EVIDÊNCIA OBRIGATÓRIA]'
+EVIDENCE_MARKER_RE = re.compile(r'^\s*(?:📸\s*)?\[\s*EVID[ÊE]NCIA\s+OBRIGAT[ÓO]RIA\s*\]\s*', re.IGNORECASE)
 
 
 def format_parameters_xml(parameters):
@@ -33,7 +38,7 @@ def format_local_data_source_xml(parameters):
     )
 
     row_values = ''.join(
-        f'<{name}>{val}</{name}>'
+        f'<{name}>{html.escape(str(val), quote=False)}</{name}>'
         for name, val in clean_params.items()
     )
 
@@ -73,7 +78,7 @@ def steps_to_xml(steps_array):
     for idx, step in enumerate(steps_array):
         action_text = step.get('action', '')
         if step.get('needs_evidence'):
-            action_text = f'📸 [EVIDÊNCIA OBRIGATÓRIA] {action_text}'
+            action_text = f'{EVIDENCE_MARKER} {action_text}'
 
         xml += (
             f'\n  <step id="{idx + 1}" type="ValidateStep">'
@@ -106,16 +111,38 @@ def parse_test_steps_xml(xml):
             strings = []
             string_pattern = r'<parameterizedString[^>]*>([\s\S]*?)<\/parameterizedString>'
             for str_match in re.finditer(string_pattern, step_content, re.IGNORECASE):
-                text = re.sub(r'<[^>]+>', '', str_match.group(1)).strip()
+                text = html.unescape(re.sub(r'<[^>]+>', '', str_match.group(1))).strip()
                 strings.append(text)
 
             action = strings[0] if len(strings) > 0 else ''
             expected = strings[1] if len(strings) > 1 else ''
 
+            needs_evidence = bool(EVIDENCE_MARKER_RE.match(action))
+            action = EVIDENCE_MARKER_RE.sub('', action, count=1).strip()
+
             if action:
-                steps.append({'order': order, 'stepId': step_id, 'action': action, 'expected': expected})
+                steps.append({
+                    'order': order, 'stepId': step_id, 'action': action, 'expected': expected,
+                    'needs_evidence': needs_evidence,
+                })
                 order += 1
 
         return steps
     except Exception:
         return []
+
+
+def parse_local_data_source_xml(xml):
+    """Valores dos parametros (primeira linha do Data Source local): {"empresa": "Acme", ...}. Vazio se nao houver."""
+    if not xml:
+        return {}
+    try:
+        row = re.search(r'<Table1\b[^>]*diffgr:id[^>]*>([\s\S]*?)</Table1>', xml, re.IGNORECASE)
+        if not row:
+            return {}
+        params = {}
+        for match in re.finditer(r'<([A-Za-z_][\w.-]*)>([\s\S]*?)</\1>', row.group(1)):
+            params[match.group(1)] = html.unescape(match.group(2)).strip()
+        return params
+    except Exception:
+        return {}

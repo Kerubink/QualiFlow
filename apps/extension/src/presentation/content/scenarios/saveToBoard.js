@@ -28,7 +28,7 @@ export function onSaveScenarios() {
     // Strip existing_tests (large XML payloads) from parentData — not needed for save
     const parentDataClean = stripExistingTests(state.currentWorkItemData);
 
-    sendRuntimeMessage({ action: RuntimeActions.SAVE_SCENARIOS, scenarios: finalScenarios, parentData: parentDataClean, provider }, (response) => {
+    sendRuntimeMessage({ action: RuntimeActions.SAVE_SCENARIOS, scenarios: finalScenarios, parentData: parentDataClean, existingTestIds: (state.currentWorkItemData?.existing_tests || []).map((t) => t.id), provider }, (response) => {
         btn.disabled = false;
         btn.textContent = 'Salvar no Board';
 
@@ -44,7 +44,9 @@ export function onSaveScenarios() {
             });
 
             const successCount = countSuccesses(response.results);
-            alert(`✅ Sucesso! ${successCount} teste(s) criado(s) no ${providerLabel}.\n\nAtualizando página...`);
+            const updatedCount = (response.results || []).filter((r) => r.status === 'success' && r.action === 'updated').length;
+            const what = updatedCount ? `${successCount - updatedCount} criado(s) e ${updatedCount} atualizado(s)` : `${successCount} criado(s)`;
+            alert(`✅ Sucesso! ${what} no ${providerLabel}.\n\nAtualizando página...`);
             if (typeof hooks.closeModal === 'function') hooks.closeModal();
             window.location.reload();
         }

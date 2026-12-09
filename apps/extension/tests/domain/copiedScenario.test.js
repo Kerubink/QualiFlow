@@ -17,3 +17,13 @@ test('buildCopiedBddDescription nao duplica ENTAO', () => {
     const steps = ['DADO a', 'E b', 'QUANDO c', 'E ENTAO d'].map((action) => ({ action }));
     assert.ok(!/ENTAO ENTAO|E ENTAO/.test(buildCopiedBddDescription(steps)));
 });
+
+test('convertTestCaseToScenario: leva os parametros (com @) e respeita needs_evidence vindo do Azure', async () => {
+    const { convertTestCaseToScenario } = await import('../../src/domain/copiedScenario.js');
+    const sc = convertTestCaseToScenario({
+        id: 7, title: 'CT', parameters: { empresa: 'Acme' },
+        steps: [{ action: 'QUANDO abre @empresa', expected: 'ok', needs_evidence: false }, { action: 'DADO x', expected: 'y', needs_evidence: true }]
+    }, { id: 1, title: 'c' });
+    assert.deepEqual(sc.parameters, { '@empresa': 'Acme' });
+    assert.deepEqual(sc.steps.map((s) => s.needs_evidence), [false, true]);
+});

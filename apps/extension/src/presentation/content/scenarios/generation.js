@@ -6,8 +6,9 @@ import { readAcceptanceCriteria, readGenerationForm } from './generationForm.js'
 import { syncCopyFlowButtons } from './copyButtons.js';
 import { renderScenarios } from './render.js';
 import { RuntimeActions } from '../../../contracts/runtimeActions.js';
+import { collectGenerationImages } from '../shared/generationImages.js';
 
-export function onGenerateScenarios() {
+export async function onGenerateScenarios() {
     const btn = document.getElementById('btn-generate');
     btn.disabled = true;
     btn.textContent = 'Gerando (aguarde)...';
@@ -22,12 +23,16 @@ export function onGenerateScenarios() {
     document.getElementById('qualiflow-col-scenarios').classList.remove('qualiflow-hidden');
     document.getElementById('qualiflow-col-rtm').classList.remove('qualiflow-hidden');
 
+    const cardData = withEditedAcceptance(state.currentWorkItemData, editedAcceptance);
+    const images = await collectGenerationImages(cardData, { onStatus: (text) => setGenerationProgress('start', text) });
+
     sendRuntimeMessage({
         action: RuntimeActions.GENERATE_SCENARIOS,
-        cardData: withEditedAcceptance(state.currentWorkItemData, editedAcceptance),
+        cardData,
         userFocus,
         technicalDetail,
-        generationSettings
+        generationSettings,
+        images
     }, (response) => {
         btn.disabled = false;
         btn.textContent = 'Gerar Novamente';

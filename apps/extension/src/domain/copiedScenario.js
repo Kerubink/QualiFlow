@@ -39,7 +39,9 @@ export function convertTestCaseToScenario(tc, sourceCard) {
         return {
             action,
             expected: String(step.expected || '').trim(),
-            needs_evidence: /evidencia|evidência|valida|comprova|resultado/i.test(`${action} ${step.expected || ''}`)
+            needs_evidence: typeof step.needs_evidence === 'boolean'
+                ? step.needs_evidence
+                : /evidencia|evidência|valida|comprova|resultado/i.test(`${action} ${step.expected || ''}`)
         };
     });
 
@@ -48,7 +50,7 @@ export function convertTestCaseToScenario(tc, sourceCard) {
         title: tc.title || `CT #${tc.id}`,
         bdd_description: buildCopiedBddDescription(steps),
         steps,
-        parameters: {},
+        parameters: Object.fromEntries(Object.entries(tc.parameters || {}).map(([k, v]) => [`@${String(k).replace(/^@/, '')}`, String(v ?? '')])),
         copied_from: {
             workItemId: sourceCard.id,
             workItemTitle: sourceCard.title,

@@ -82,3 +82,18 @@
     border-radius: var(--qf-radius-sm);
 }
 .qualiflow-dep-export-feedback { margin-top: var(--qf-space-2); color: var(--qf-text-muted); font-size: var(--qf-text-xs); }
+
+/* Estimar Sprint: sugestoes de story points (somente leitura) */
+.qualiflow-est-lead { margin: 0 0 var(--qf-space-4); color: var(--qf-text-muted); font-size: 13px; line-height: 1.5; }
+.qualiflow-est-summary { display: grid; gap: var(--qf-space-1); margin-bottom: var(--qf-space-4); padding: var(--qf-space-3); border-radius: var(--qf-radius-md, 8px); background: var(--qf-info-soft); font-size: 13px; }
+.qualiflow-est-list { display: grid; gap: var(--qf-space-3); margin-bottom: var(--qf-space-4); }
+.qualiflow-est-row { display: grid; gap: var(--qf-space-2); padding: var(--qf-space-3); }
+.qualiflow-est-head { display: flex; align-items: center; gap: var(--qf-space-2); flex-wrap: wrap; }
+.qualiflow-est-title { font-weight: 600; overflow-wrap: anywhere; }
+.qualiflow-est-metrics { display: flex; align-items: center; flex-wrap: wrap; gap: var(--qf-space-3); font-size: 13px; }
+.qualiflow-est-points { font-size: 18px; font-weight: 700; }
+.qualiflow-est-wait { color: var(--qf-text-muted); font-size: 13px; }
+.qualiflow-est-why { font-size: 13px; line-height: 1.5; }
+.qualiflow-est-why summary { cursor: pointer; color: var(--qf-text-muted); }
+.qualiflow-est-why p { margin: var(--qf-space-2) 0; overflow-wrap: anywhere; }
+.qualiflow-est-why ul { margin: 0; padding-left: 18px; }

@@ -12,7 +12,8 @@ export function readGenerationForm() {
             objective: document.getElementById('qualiflow-select-objective').value,
             type: document.getElementById('qualiflow-select-type').value,
             granularity: document.getElementById('qualiflow-select-granularity').value,
-            dataLevel: document.getElementById('qualiflow-select-data').value
+            dataLevel: document.getElementById('qualiflow-select-data').value,
+            reuseExisting: document.getElementById('qualiflow-reuse-existing')?.checked !== false
         }
     };
 }

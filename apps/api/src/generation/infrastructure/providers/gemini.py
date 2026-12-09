@@ -28,7 +28,7 @@ def fetch_gemini_models(gemini_key):
     )
 
 
-def gemini_json_prompt(prompt, gemini_key, model=None, temperature=0.2, response_schema=None):
+def gemini_json_prompt(prompt, gemini_key, model=None, temperature=0.2, response_schema=None, images=None):
     key = require_key(gemini_key, "Gemini")
     model = model or DEFAULT_GEMINI_MODEL
 
@@ -36,7 +36,10 @@ def gemini_json_prompt(prompt, gemini_key, model=None, temperature=0.2, response
     if response_schema:
         generation_config["responseSchema"] = response_schema
 
-    payload = {"contents": [{"parts": [{"text": str(prompt or "")}]}], "generationConfig": generation_config}
+    parts = [{"text": str(prompt or "")}]
+    for image in images or []:
+        parts.append({"inline_data": {"mime_type": image["mimeType"], "data": image["data"]}})
+    payload = {"contents": [{"parts": parts}], "generationConfig": generation_config}
 
     response = requests.post(
         f"{GEMINI_BASE_URL}/models/{model}:generateContent",

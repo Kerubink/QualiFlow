@@ -9,7 +9,9 @@ test('resposta vazia vira estrutura minima', () => {
         total_criterios: 0,
         total_tests: 0,
         coverage_analysis: { rtm_matrix: [], insights: '', coverage_score: '0%' },
-        test_cases: []
+        test_cases: [],
+        reused_tests: [],
+        notices: []
     });
 });
 
@@ -19,4 +21,11 @@ test('aplica parametros padrao em cada cenario e conta total_tests', () => {
     assert.equal(r.total_tests, 1);
     assert.equal(r.total_criterios, 2);
     assert.deepEqual(r.test_cases[0].parameters, { '@cpf': '###' });
+});
+
+test('postProcessGeneratedScenarios: preserva os CTs existentes que ja cobrem o pedido', async () => {
+    const { postProcessGeneratedScenarios } = await import('../../src/domain/scenarioPostProcessing.js');
+    const out = postProcessGeneratedScenarios({ test_cases: [], reused_tests: [{ id: 5, title: 'CT', reason: 'ja cobre' }] }, {}, null);
+    assert.deepEqual(out.reused_tests, [{ id: 5, title: 'CT', reason: 'ja cobre' }]);
+    assert.deepEqual(postProcessGeneratedScenarios({ test_cases: [] }, {}, null).reused_tests, []);
 });
