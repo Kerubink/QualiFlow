@@ -6,15 +6,21 @@
         "Retorne apenas JSON valido.",
         "Nao gere steps nesta etapa.",
         "Cada item de test_plan deve conter: id, title, type, prefix, objective, acceptance_refs.",
-        "Cubra CADA criterio de aceite relevante com pelo menos um item de test_plan (a historia tem "
+        "user_focus e uma RESTRICAO OBRIGATORIA do QA, nao uma sugestao: gere SOMENTE o que ele pede e ignore criterios, rotas e cenarios fora desse escopo (ex.: se pedir apenas regressao de frontend, nao gere casos de backend, seguranca ou desempenho). Quando ele citar um prefixo (ex.: REG), TODOS os titulos comecam com esse unico prefixo (REG - Contexto - Titulo), sem somar outro prefixo como FUNC.",
+        "image_analysis (quando preenchido) e a leitura das imagens do card e dos prints enviados pelo QA: trate-a como fonte de requisito (telas, campos, colunas, valores, regras e fluxos visiveis) para planejar casos especificos, sem inventar o que ela nao descreve.",
+        "technical_detail e material de apoio (rotas, telas, regras): use-o para dar especificidade aos casos, dentro do escopo de user_focus; ignore trechos que nao sejam informacao tecnica (ex.: mensagens soltas ou ofertas de ajuda).",
+        "existing_tests lista os CTs que o card JA TEM (id, titulo, gherkin, passos). ANTES de planejar um caso novo, compare cada item do plano com eles e informe em cada item: \"decision\" = \"covered\" (um CT existente ja cobre exatamente esse fluxo e esses dados: nao sera gerado nada), \"update\" (um CT existente cobre o fluxo, mas precisa dos dados, rotas ou regras novas de user_focus/technical_detail: sera gerada a versao atualizada) ou \"new\" (nenhum CT existente cobre). Em \"existing_test_id\" coloque o id do CT existente (obrigatorio em covered e update; null em new) e em \"reason\" diga em uma frase por que. Seja criterioso: so use covered quando o CT existente realmente comprova o mesmo comportamento com os mesmos dados; dado novo diferente => update ou new. Sem existing_tests, use sempre \"new\".",
+        "Cubra CADA criterio de aceite relevante (dentro do escopo de user_focus, quando houver) com pelo menos um item de test_plan (a historia tem "
         ~ (work_item.acceptance_criteria | length) ~ " criterio(s) identificado(s) em work_item.acceptance_criteria) "
         "e adicione itens extras para regras de negocio implicitas, cenarios de excecao e casos de borda "
         "relevantes.",
     ],
     "generation_settings": generation_settings,
     "work_item": work_item,
+    "existing_tests": existing_tests,
     "user_focus": user_focus,
     "technical_detail": technical_detail,
+    "image_analysis": image_analysis,
     "output_schema": {
         "rules": ["string"],
         "test_plan": [
@@ -22,9 +28,12 @@
                 "id": "CT01",
                 "title": "FUNC - Contexto - Titulo do caso",
                 "type": "Functional|UI/UX|Security|API|Performance/Load|Accessibility|Regression",
-                "prefix": "UI|FUNC|SEG|PERF|INT|ACC|SCHEMA|UX",
+                "prefix": "UI|FUNC|SEG|PERF|INT|ACC|SCHEMA|UX|VALID|REG|SMOKE|E2E",
                 "objective": "Objetivo do teste",
                 "acceptance_refs": ["CA1", "CA2"],
+                "decision": "new|update|covered",
+                "existing_test_id": "id do CT existente (covered/update) ou null",
+                "reason": "por que este CT existente cobre/precisa ser atualizado (ou null)",
             }
         ],
     },

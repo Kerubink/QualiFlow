@@ -4,6 +4,7 @@ from urllib.parse import quote
 
 import requests
 
+from ...domain.assignee import is_valid_assignee
 from ...domain import bug_payload, fix_payload
 from ...domain.deploy_validation import is_deploy_relevant_type, is_excluded_deploy_type
 from .http import read_headers, write_headers
@@ -76,6 +77,24 @@ def update_work_items_state(access_token, org_url, project, ids, new_state):
         raise RuntimeError(f'Falha ao atualizar {failed} itens.')
 
     return {'success': True, 'count': len(ids)}
+
+
+def update_work_items_assignee(access_token, org_url, project, ids, assigned_to):
+    """Troca o responsavel (System.AssignedTo) de varios Work Items. Devolve quantos mudaram e os ids que falharam."""
+    if not is_valid_assignee(assigned_to):
+        raise ValueError('Responsavel invalido: informe um e-mail ou DOMINIO\\usuario.')
+    headers = write_headers(access_token, 'application/json-patch+json')
+    patch = [{'op': 'add', 'path': '/fields/System.AssignedTo', 'value': str(assigned_to).strip()}]
+
+    updated, failed = 0, []
+    for work_item_id in ids:
+        url = f'{org_url}/{project}/_apis/wit/workitems/{work_item_id}?api-version=7.1'
+        response = requests.patch(url, headers=headers, json=patch, timeout=30)
+        if response.ok:
+            updated += 1
+        else:
+            failed.append(work_item_id)
+    return {'updated': updated, 'failed': failed}
 
 
 def get_test_runner_cards(access_token, org_url, project, search_query=None):
@@ -339,9 +358,8 @@ def map_work_item_raw(wi, org_url, project):
     }
 
 
-def fetch_deploy_work_items(access_token, org_url, project, iteration_path):
-    """Busca (WIQL + detalhes em lotes) os work items de uma sprint relevantes para a validacao
-    de deploy, ja mapeados para a estrutura interna. `iteration_path` deve estar normalizado."""
+def fetch_sprint_raw_items(access_token, org_url, project, iteration_path):
+    """Busca (WIQL + detalhes em lotes) todos os work items crus de uma sprint. `iteration_path` ja normalizado."""
     headers = read_headers(access_token)
 
     wiql_url = f'{org_url}/{project}/_apis/wit/wiql?api-version=7.1'
@@ -361,18 +379,17 @@ def fetch_deploy_work_items(access_token, org_url, project, iteration_path):
         detail = read_error_detail(wiql_response)
         raise RuntimeError(f'Falha ao buscar cards da sprint: {detail}')
 
-    wiql_data = wiql_response.json()
-    sprint_ids = [w['id'] for w in wiql_data.get('workItems', [])]
-
-    if not sprint_ids:
-        return []
+    sprint_ids = [w['id'] for w in wiql_response.json().get('workItems', [])]
 
     raw_items = []
     for i in range(0, len(sprint_ids), 200):
-        chunk = sprint_ids[i:i+200]
-        chunk_items = fetch_work_items_by_ids(access_token, org_url, project, chunk)
-        raw_items.extend(chunk_items)
+        raw_items.extend(fetch_work_items_by_ids(access_token, org_url, project, sprint_ids[i:i+200]))
+    return raw_items
 
+
+def fetch_deploy_work_items(access_token, org_url, project, iteration_path):
+    """Work items de uma sprint relevantes para a validacao de deploy, ja mapeados para a estrutura interna."""
+    raw_items = fetch_sprint_raw_items(access_token, org_url, project, iteration_path)
     return [
         map_work_item_raw(wi, org_url, project)
         for wi in raw_items

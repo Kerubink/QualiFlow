@@ -113,3 +113,78 @@ export async function draftFailureReportAi({ kind, failures: entries = [] }) {
         reproSteps: repro.length ? repro : ['Reproduzir o caso de teste reprovado']
     };
 }
+
+/** Assistente de QA simulado: respostas deterministas a partir do contexto (passo atual, console, notas). */
+export async function assistantChatAi({ context = {}, messages = [] }) {
+    await wait(aiDelay);
+    const last = String(messages.at(-1)?.text || '');
+    const tc = context.testCase;
+    const step = tc?.steps?.find((s) => s.order === tc.currentStepOrder);
+    const where = step ? `passo ${step.order} ("${step.action}")` : 'este caso de teste';
+    if (/console|rede|erro/i.test(last) && context.console) {
+        return `Encontrei erros capturados (IA simulada):\n- ${context.console.split('\n').slice(0, 3).join('\n- ')}\nVale conferir se acontecem justamente em ${where}.`;
+    }
+    if (/dados|valor/i.test(last)) {
+        return `Sugestões de dados para ${where} (IA simulada):\n- válido: **dado típico**\n- limite: **vazio** e **tamanho máximo**\n- inválido: **caracteres especiais**`;
+    }
+    return `Sobre ${where} (IA simulada): confira se o resultado esperado ("${step?.expected || 'conforme os critérios'}") aparece na tela antes de marcar o passo.`;
+}
+
+/** Capacidades do provedor simulado (o real devolve visao/skills conforme o provedor e o modo do backend). */
+export async function agentCapabilitiesAi() {
+    return { provider: 'simulado', vision: false, nativeSkills: false, mode: 'playground' };
+}
+
+const quoted = (text) => (/"([^"]+)"/.exec(String(text || '')) || [])[1] || '';
+const act = (thought, fields) => ({
+    thought, action: null, target: null, text: null, value: null, key: null, direction: null, ms: null, url: null,
+    question: null, verdict: null, evidence: null, risk: 'none', ...fields
+});
+
+/**
+ * Agente simulado: executa os CTs do sistema testado do playground com regras fixas (preencher, clicar, ler a mensagem
+ * na pagina e dar o veredito). Serve para exercitar o ciclo (aprovacao, ajuda, veredito), nao a qualidade de um modelo.
+ */
+export async function agentStepAi({ context = {}, observation = {}, history = [] }) {
+    await wait(aiDelay);
+    const tc = context.testCase || {};
+    const step = (tc.steps || []).find((s) => s.order === tc.currentStepOrder) || {};
+    const action = norm(step.action);
+    const expected = String(step.expected || '');
+    const els = observation.elements || [];
+    const byName = (re) => els.find((e) => re.test(norm(`${e.name} ${e.tag}`)));
+    const did = (name, target) => history.some((h) => h.action?.action === name && (target === undefined || h.action.target === target));
+
+    if (/simular indisponibilidade/.test(action)) {
+        if (did('ask_human')) return act('O QA ligou o defeito; sigo para o veredito.', { action: 'verdict', verdict: 'passed', evidence: 'O QA simulou a indisponibilidade e o sistema continuou respondendo.' });
+        return act('Não consigo simular indisponibilidade pela página.', { action: 'ask_human', question: 'Ligue o defeito "Serviço indisponível" no painel do sistema testado e clique em "Já fiz manualmente".' });
+    }
+
+    const wanted = [];
+    if (/preench/.test(action)) wanted.push([/cpf/, '529.982.247-25'], [/e-mail/, 'maria@exemplo.com'], [/telefone/, '(11) 99999-0000']);
+    else if (/digitar/.test(action) && /e-mail/.test(action)) wanted.push([/e-mail/, quoted(step.action) || 'abc']);
+    else if (/corrigir/.test(action)) wanted.push([/e-mail/, 'maria@exemplo.com']);
+    else if (/cnpj/.test(action)) wanted.push([/cnpj/, '11.222.333/0001-81']);
+    else if (/cep/.test(action)) wanted.push([/cep/, '01001-000']);
+    for (const [re, text] of wanted) {
+        const el = byName(re);
+        if (el && !did('type', el.id)) return act(`Preencher ${el.name}.`, { action: 'type', target: el.id, text });
+    }
+
+    const save = byName(/salvar/);
+    const needsSubmit = /clicar|enviar|salvar/.test(action) || (/digitar/.test(action) && /e-mail/.test(action));
+    if (needsSubmit && save && !did('click', save.id)) return act('Enviar o formulário.', { action: 'click', target: save.id });
+
+    const haystack = norm(`${observation.text || ''} ${(observation.alerts || []).join(' ')}`);
+    const alerts = (observation.alerts || []).join(' | ');
+    const phrase = norm(quoted(expected));
+    if (/desaparece/.test(norm(expected))) {
+        return alerts ? act('A mensagem de erro continua.', { action: 'verdict', verdict: 'failed', evidence: `A página ainda mostra: ${alerts}` })
+            : act('Nenhuma mensagem de erro visível.', { action: 'verdict', verdict: 'passed', evidence: 'Os alertas da página estão vazios.' });
+    }
+    if (phrase && haystack.includes(phrase)) return act('A mensagem esperada apareceu.', { action: 'verdict', verdict: 'passed', evidence: `A página mostra "${quoted(expected)}".` });
+    if (/formulario/.test(norm(expected)) && els.filter((e) => e.role === 'textbox').length >= 4) return act('Os campos do formulário estão na página.', { action: 'verdict', verdict: 'passed', evidence: `${els.filter((e) => e.role === 'textbox').length} campos de texto visíveis.` });
+    if (/erro \d+|exception|nullpointer/.test(haystack)) return act('A página mostra um erro técnico.', { action: 'verdict', verdict: 'failed', evidence: alerts || 'A página exibe um erro técnico.' });
+    if (/concluido|salvo|sucesso/.test(norm(expected)) && /cliente salvo/.test(haystack)) return act('O envio foi concluído.', { action: 'verdict', verdict: 'passed', evidence: 'A página mostra "Cliente salvo".' });
+    return act('O resultado esperado não apareceu.', { action: 'verdict', verdict: 'failed', evidence: `Esperado: ${expected}. A página mostra: ${(observation.text || '').slice(0, 160) || '(nada relevante)'}${alerts ? ` Alertas: ${alerts}` : ''}` });
+}

@@ -24,6 +24,12 @@ Precisa de `npm install` só para o gráfico do dashboard (único módulo npm us
 4. **Bug / Fix**: ligue um defeito no sistema, reprove o passo e crie Bug ou Fix (com **Preencher com IA**); ao fim, use **Bug / fix geral dos reprovados**. De volta ao board, o Fix aparece como filho do PBI e o Bug em "Bugs".
 5. **Dashboard QA** (FAB): reflete o que foi criado.
 
+Agente de execução: no runner, o ícone de robô abre o agente. No playground ele usa uma IA simulada que sabe executar os CTs
+do sistema testado (preencher, clicar, ler a mensagem e dar o veredito; o CT 18004 trava e pede ajuda). A captura de tela do
+playground é uma imagem fixa, mas a lista de elementos e o texto vêm da página real. Para usar o Copilot de verdade, ligue
+"Usar IA real" no painel lateral (backend local + login do GitHub) e rode `pip install -r requirements.txt` em `apps/api`
+para o backend usar o SDK do Copilot (imagens e skills nativas).
+
 Opções no painel lateral: latência, tempo da IA e falhas simuladas (salvar resultado, criar bug/fix, upload, rascunho por IA,
 geração). **Reiniciar tudo** volta board, configurações e estado do runner ao início.
 

@@ -32,8 +32,10 @@ export function createTestRunnerHandlers(deps) {
             return { success: true };
         },
         [A.COMPLETE_TEST_RUN]: async (r) => {
-            await runner.completeTestRun({ runId: r.runId, state: r.state }, deps);
-            return { success: true };
+            const done = await runner.completeTestRun({
+                runId: r.runId, state: r.state, executedTestCaseIds: r.executedTestCaseIds
+            }, deps);
+            return { success: true, ...done };
         },
         [A.CREATE_BUG]: async (r) => {
             const created = await runner.createBugFromFailure({

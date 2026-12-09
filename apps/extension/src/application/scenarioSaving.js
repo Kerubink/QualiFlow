@@ -34,6 +34,12 @@ async function saveToJira(request, settings, jira) {
     }
 }
 
+function describeSaved(results) {
+    const updated = results.filter((r) => r.action === 'updated').length;
+    const created = results.length - updated;
+    return [created ? `${created} teste(s) criado(s)` : '', updated ? `${updated} atualizado(s)` : ''].filter(Boolean).join(' e ') + ' no Azure DevOps.';
+}
+
 async function saveToAzure(request, settings, azure) {
     const results = [];
     const errors = [];
@@ -44,8 +50,11 @@ async function saveToAzure(request, settings, azure) {
         console.warn(`QA email configurado não é um valor Azure válido: ${qaEmail}`);
     }
 
-    // Build map of existing test IDs for validation
-    const existingTestIds = request.parentData?.existing_tests?.map(t => t.id) || [];
+    // IDs dos CTs que o card ja tem: so eles podem ser atualizados (a lista vem do card, nao do modelo de IA).
+    const existingTestIds = new Set([
+        ...(request.existingTestIds || []),
+        ...(request.parentData?.existing_tests?.map((t) => t.id) || [])
+    ].map(Number));
 
     for (let idx = 0; idx < request.scenarios.length; idx++) {
         const item = request.scenarios[idx];
@@ -59,23 +68,17 @@ async function saveToAzure(request, settings, azure) {
             // Ensure every detected parameter has a default value before saving
             ensureScenarioParamsDefault(item);
 
-            // CRITICAL FIX: id_original should never exist (schema removed it)
-            // But if for some reason it exists, validate it against existing tests
-            if (item.id_original) {
-                if (!existingTestIds.includes(item.id_original)) {
-                    throw new Error(
-                        `ID ${item.id_original} não encontrado nos testes vinculados. ` +
-                        `IDs válidos: [${existingTestIds.join(', ')}]. ` +
-                        `Pode ser um erro do Gemini. Nenhum teste foi criado. ` +
-                        `Refreshe a página e tente novamente.`
-                    );
-                }
-                // Even if ID is valid, warn and skip (we only want to create new tests)
-                console.warn(`Aviso: Ignoring id_original ${item.id_original} for test "${item.title}" (criando novo teste).`);
-                item.id_original = undefined;
+            // Cenario ligado a um CT que o card ja tem (decisao "atualizar" do gerador): atualiza esse CT.
+            // id_original que nao e um CT deste card (ex.: CT copiado de outro card, id inventado pela IA) nunca
+            // sobrescreve nada: o cenario vira um CT novo.
+            const targetId = Number(item.id_original);
+            if (item.id_original && existingTestIds.has(targetId)) {
+                const res = await azure.azureUpdateTestCase({ ...item, id_original: targetId }, settings, request.parentData);
+                results.push({ id: res.id ?? targetId, title: item.title, action: 'updated', status: 'success' });
+                continue;
             }
+            item.id_original = undefined;
 
-            // Always create new test case
             const res = await azure.azureCreateTestCase(item, settings, request.parentData);
             results.push({
                 id: res.id,
@@ -112,7 +115,7 @@ async function saveToAzure(request, settings, azure) {
     return {
         success: true,
         results,
-        message: `${results.length} testes criados com sucesso no Azure DevOps.`
+        message: describeSaved(results)
     };
 }
 

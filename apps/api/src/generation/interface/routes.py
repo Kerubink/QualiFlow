@@ -5,9 +5,12 @@ from flask import Blueprint, Response, jsonify, request, stream_with_context
 
 from ...auth.interface.middleware import github_session_or_error
 from ...shared import progress_store
+from ...shared.log import log
 from ...shared.interface.responses import error_response, is_development
-from ..container import generation_service
+from ..container import agent_service, generation_service
 from ..domain.ai_providers import normalize_selected_ai
+from ..domain.agent_step import prepare_skills
+from ..domain.images import prepare_images
 from ..domain.errors import classify_ai_error
 from ..domain.failure_report import normalize_kind
 
@@ -24,6 +27,22 @@ def _resolve_github_token(selected_ai):
         return None, error
 
     return session["accessToken"], None
+
+
+def _ai_settings_with_skills(body):
+    """`aiSettings` da requisicao mais as skills do QA (`aiSettings.skills`, validadas). ValueError se malformadas."""
+    ai_settings = body.get("aiSettings")
+    ai_settings = dict(ai_settings) if isinstance(ai_settings, dict) else {}
+    skills = prepare_skills(ai_settings.pop("skills", None))
+    if skills:
+        ai_settings["skills"] = skills
+    return ai_settings
+
+
+def _agent_ai_settings(body):
+    """O agente recebe as skills em `skills` (nao em aiSettings): remove a copia para nao duplicar no prompt."""
+    ai_settings = body.get("aiSettings")
+    return {k: v for k, v in ai_settings.items() if k != "skills"} if isinstance(ai_settings, dict) else {}
 
 
 def _ndjson_line(payload):
@@ -122,10 +141,14 @@ def coverage_evaluate():
     body = request.get_json(silent=True) or {}
     selected_ai = normalize_selected_ai(body.get("selectedAi"))
     card_data = body.get("cardData")
-    ai_settings = body.get("aiSettings") or {}
 
     if not card_data or not isinstance(card_data, dict):
         return error_response("INVALID_BODY", "Body invalido. Envie cardData no payload.", 400)
+
+    try:
+        ai_settings = _ai_settings_with_skills(body)
+    except ValueError as error:
+        return error_response("INVALID_BODY", str(error), 400)
 
     github_token, auth_error = _resolve_github_token(selected_ai)
     if auth_error:
@@ -166,10 +189,122 @@ def failure_draft():
 
     try:
         report = generation_service.draft_failure_report(
-            selected_ai, body.get("aiSettings") or {}, kind, body.get("workItem"), body.get("failures"),
+            selected_ai, _ai_settings_with_skills(body), kind, body.get("workItem"), body.get("failures"),
             github_token=github_token,
         )
         return jsonify({"success": True, "report": report})
+    except ValueError as error:
+        return error_response("INVALID_BODY", str(error), 400)
+    except Exception as error:
+        normalized = classify_ai_error(selected_ai, error)
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": {
+                        "code": normalized["code"],
+                        "message": normalized["message"],
+                        "details": str(error) if is_development() else None,
+                    },
+                }
+            ),
+            normalized["httpStatus"],
+        )
+
+
+@scenario_routes.post("/api/estimates/suggest")
+def estimates_suggest():
+    """Sugestao de story points por IA para cards sem pontuacao (so le: nada e gravado no board)."""
+    body = request.get_json(silent=True) or {}
+    selected_ai = normalize_selected_ai(body.get("selectedAi"))
+
+    github_token, auth_error = _resolve_github_token(selected_ai)
+    if auth_error:
+        return auth_error
+
+    try:
+        estimates = generation_service.suggest_story_points(
+            selected_ai, _ai_settings_with_skills(body), body.get("cards"), body.get("reference"),
+            github_token=github_token,
+        )
+        return jsonify({"success": True, "estimates": estimates})
+    except ValueError as error:
+        return error_response("INVALID_BODY", str(error), 400)
+    except Exception as error:
+        normalized = classify_ai_error(selected_ai, error)
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": {
+                        "code": normalized["code"],
+                        "message": normalized["message"],
+                        "details": str(error) if is_development() else None,
+                    },
+                }
+            ),
+            normalized["httpStatus"],
+        )
+
+
+@scenario_routes.post("/api/assistant/chat")
+def assistant_chat():
+    """Assistente de QA do runner: responde a ultima mensagem do QA com o contexto da execucao (JSON unico)."""
+    body = request.get_json(silent=True) or {}
+    selected_ai = normalize_selected_ai(body.get("selectedAi"))
+
+    github_token, auth_error = _resolve_github_token(selected_ai)
+    if auth_error:
+        return auth_error
+
+    try:
+        reply = generation_service.assistant_reply(
+            selected_ai, _ai_settings_with_skills(body), body.get("context"), body.get("messages"),
+            github_token=github_token,
+        )
+        return jsonify({"success": True, "reply": reply})
+    except ValueError as error:
+        return error_response("INVALID_BODY", str(error), 400)
+    except Exception as error:
+        normalized = classify_ai_error(selected_ai, error)
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": {
+                        "code": normalized["code"],
+                        "message": normalized["message"],
+                        "details": str(error) if is_development() else None,
+                    },
+                }
+            ),
+            normalized["httpStatus"],
+        )
+
+
+@scenario_routes.get("/api/agent/capabilities")
+def agent_capabilities():
+    """O que o provedor escolhido suporta no agente de testes (captura de tela, skills nativas, modo do Copilot)."""
+    selected_ai = normalize_selected_ai(request.args.get("selectedAi"))
+    return jsonify({"success": True, **agent_service.capabilities(selected_ai)})
+
+
+@scenario_routes.post("/api/agent/step")
+def agent_step():
+    """Agente de execucao de testes: devolve a proxima acao do passo atual (JSON unico, sem estado no backend)."""
+    body = request.get_json(silent=True) or {}
+    selected_ai = normalize_selected_ai(body.get("selectedAi"))
+
+    github_token, auth_error = _resolve_github_token(selected_ai)
+    if auth_error:
+        return auth_error
+
+    try:
+        step = agent_service.agent_step(
+            selected_ai, _agent_ai_settings(body), body.get("context"), body.get("observation"),
+            body.get("history"), body.get("skills"), github_token=github_token,
+        )
+        return jsonify({"success": True, "step": step})
     except ValueError as error:
         return error_response("INVALID_BODY", str(error), 400)
     except Exception as error:
@@ -194,10 +329,18 @@ def scenarios_generate():
     body = request.get_json(silent=True) or {}
     selected_ai = normalize_selected_ai(body.get("selectedAi"))
     card_data = body.get("cardData")
-    ai_settings = body.get("aiSettings") or {}
 
     if not card_data or not isinstance(card_data, dict):
         return error_response("INVALID_BODY", "Body invalido. Envie cardData no payload.", 400)
+
+    try:
+        ai_settings = _ai_settings_with_skills(body)
+    except ValueError as error:
+        return error_response("INVALID_BODY", str(error), 400)
+
+    images, dropped_images = prepare_images(body.get("images"))
+    if dropped_images:
+        log("geracao", "imagens descartadas (formato invalido ou grandes demais)", descartadas=dropped_images)
 
     github_token, auth_error = _resolve_github_token(selected_ai)
     if auth_error:
@@ -213,6 +356,7 @@ def scenarios_generate():
             body.get("technicalDetail"),
             body.get("generationSettings"),
             github_token=github_token,
+            images=images,
         )
     )
 
@@ -222,12 +366,16 @@ def scenarios_adapt():
     body = request.get_json(silent=True) or {}
     selected_ai = normalize_selected_ai(body.get("selectedAi"))
     target_card_data = body.get("targetCardData")
-    ai_settings = body.get("aiSettings") or {}
     copied_scenarios = body.get("copiedScenarios") or []
     copy_context = body.get("copyContext") or {}
 
     if not target_card_data or not isinstance(target_card_data, dict):
         return error_response("INVALID_BODY", "Body invalido. Envie targetCardData no payload.", 400)
+
+    try:
+        ai_settings = _ai_settings_with_skills(body)
+    except ValueError as error:
+        return error_response("INVALID_BODY", str(error), 400)
 
     github_token, auth_error = _resolve_github_token(selected_ai)
     if auth_error:

@@ -1,0 +1,40 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Sugestao de story points para cards de uma sprint",
+  "description": "Formato retornado pelo prompt sprint_estimate.j2: uma sugestao por card, sem alterar o board. Usado para ilustrar o prompt (via 'examples') e para validar a resposta do modelo.",
+  "type": "object",
+  "required": ["estimates"],
+  "properties": {
+    "estimates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "story_points", "confidence", "estimated_test_cases", "test_effort_hours", "rationale", "risks"],
+        "properties": {
+          "id": { "type": ["integer", "string"] },
+          "story_points": { "type": "number", "minimum": 1 },
+          "confidence": { "type": "string", "enum": ["high", "medium", "low"] },
+          "estimated_test_cases": { "type": "number", "minimum": 0 },
+          "test_effort_hours": { "type": "number", "minimum": 0 },
+          "rationale": { "type": "string", "minLength": 1 },
+          "risks": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "estimates": [
+        {
+          "id": 12345,
+          "story_points": 5,
+          "confidence": "medium",
+          "estimated_test_cases": 8,
+          "test_effort_hours": 4,
+          "rationale": "string (por que esta pontuacao: escopo dos criterios, detalhe tecnico, esforco de teste e comparacao com os cards de referencia)",
+          "risks": ["string (o que pode mudar a estimativa: criterio vago, integracao externa, massa de dados)"]
+        }
+      ]
+    }
+  ]
+}

@@ -36,3 +36,9 @@ export function resolveScenarioAssignee(rawAssignee, defaultAssignee) {
     }
     return trimmed;
 }
+
+// Responsavel a gravar nos CTs apos a execucao: o e-mail do QA nas configuracoes, se for valido para o Azure.
+export function pickExecutorAssignee(qaEmail) {
+    const value = typeof qaEmail === 'string' ? qaEmail.trim() : '';
+    return isValidAzureAssignee(value) ? value : null;
+}

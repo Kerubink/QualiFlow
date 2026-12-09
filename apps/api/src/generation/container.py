@@ -1,6 +1,7 @@
 """Composition root do contexto generation: liga os servicos de aplicacao a provedores e prompts."""
 import os
 
+from .application.agent_service import AgentService
 from .application.copilot_service import CopilotService
 from .application.generation_service import GenerationService
 from .infrastructure.ai_gateway import ProviderAiGateway
@@ -22,4 +23,6 @@ _copilot_gateway = _build_copilot_gateway()
 _prompts = PromptCatalog()
 
 copilot_service = CopilotService(_copilot_gateway, _prompts)
-generation_service = GenerationService(ProviderAiGateway(_copilot_gateway), _prompts)
+_ai_gateway = ProviderAiGateway(_copilot_gateway)
+generation_service = GenerationService(_ai_gateway, _prompts)
+agent_service = AgentService(_ai_gateway, _prompts)

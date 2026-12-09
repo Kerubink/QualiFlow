@@ -8,7 +8,7 @@ STEP_PREFIX_RE = re.compile(r"^\s*(?:DADO|QUANDO|ENT[ÃA]O|E)\b(?:\s*[:,.]\s*|\s
 # Prefixo no inicio do titulo: "[PERF] - x" (legado/IA) ou "PERF - x". Sem colchetes, so casa com separador explicito.
 TITLE_PREFIX_RE = re.compile(r"^\s*(?:\[\s*([A-Za-z]{2,10})\s*\]\s*[-–:]?|([A-Za-z]{2,10})\s*[-–:])\s*")
 TITLE_TEMPLATE_PREFIXES = {"PREFIXO", "PREFIX"}
-VALID_TITLE_PREFIXES = {"UI", "FUNC", "UX", "ACC", "INT", "SCHEMA", "SEG", "PERF"}
+VALID_TITLE_PREFIXES = {"UI", "FUNC", "UX", "ACC", "INT", "SCHEMA", "SEG", "PERF", "VALID", "REG", "SMOKE", "E2E"}
 DEFAULT_TITLE_PREFIX = "FUNC"
 QUANDO_RE = re.compile(r"^\s*QUANDO\b", re.IGNORECASE)
 ACTION_MATCH_RE = re.compile(r"^\s*(DADO|E|QUANDO|ENTAO|ENT[ÃA]O)\b\s*(.*)$", re.IGNORECASE | re.DOTALL)

@@ -1,6 +1,7 @@
 import { dashboardState } from './state.js';
 import { loadAnalyticsDashboardData, renderAnalyticsDashboard } from './analyticsView.js';
 import { loadSupportCards, renderSupportCards } from './supportView.js';
+import { renderSprintEstimate } from './sprintEstimate.js';
 import { renderDeployValidation, validateDeployCards } from './deployValidation.js';
 
 export function initDashboardTabs() {
@@ -8,6 +9,8 @@ export function initDashboardTabs() {
     const tabAnalytics = document.getElementById('qualiflow-tab-analytics');
     const tabSupport = document.getElementById('qualiflow-tab-support');
     const tabDeploy = document.getElementById('qualiflow-tab-deploy');
+    const tabEstimate = document.getElementById('qualiflow-tab-estimate');
+    const contentEstimate = document.getElementById('qualiflow-dashboard-estimate');
     const contentCards = document.getElementById('qualiflow-dashboard-cards');
     const contentAnalytics = document.getElementById('qualiflow-dashboard-analytics');
     const contentSupport = document.getElementById('qualiflow-dashboard-support');
@@ -15,8 +18,8 @@ export function initDashboardTabs() {
 
     if (!tabCards || !tabSupport || !tabDeploy || !contentCards || !contentSupport || !contentDeploy) return;
 
-    const tabs = [tabCards, tabAnalytics, tabSupport, tabDeploy].filter(Boolean);
-    const contents = [contentCards, contentAnalytics, contentSupport, contentDeploy].filter(Boolean);
+    const tabs = [tabCards, tabAnalytics, tabSupport, tabDeploy, tabEstimate].filter(Boolean);
+    const contents = [contentCards, contentAnalytics, contentSupport, contentDeploy, contentEstimate].filter(Boolean);
 
     const activateTab = (activeTab, activeContent) => {
         tabs.forEach((tab) => {
@@ -96,6 +99,13 @@ export function initDashboardTabs() {
             }, 50);
         }
     });
+
+    if (tabEstimate && contentEstimate) {
+        tabEstimate.addEventListener('click', () => {
+            activateTab(tabEstimate, contentEstimate);
+            if (!contentEstimate.innerHTML.trim()) renderSprintEstimate();
+        });
+    }
 
     if (tabAnalytics && contentAnalytics) {
         activateTab(tabAnalytics, contentAnalytics);

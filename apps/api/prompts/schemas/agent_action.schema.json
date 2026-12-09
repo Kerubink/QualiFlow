@@ -1,0 +1,56 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Proxima acao do agente de execucao de testes",
+  "description": "Formato retornado pelo prompt agent_step.j2: UMA acao a executar na pagina testada (ou um pedido de ajuda ao QA, ou o veredito do passo). Usado tanto para ilustrar o prompt (via 'examples') quanto para validar a resposta do modelo.",
+  "type": "object",
+  "required": ["thought", "action"],
+  "properties": {
+    "thought": { "type": "string" },
+    "action": {
+      "type": "string",
+      "enum": ["click", "type", "select", "check", "press", "scroll", "wait", "navigate", "fill_form", "ask_human", "verdict", "done"]
+    },
+    "target": { "type": ["integer", "null"] },
+    "text": { "type": ["string", "null"] },
+    "value": { "type": ["string", "null"] },
+    "key": { "type": ["string", "null"] },
+    "direction": { "type": ["string", "null"], "enum": ["down", "up", "top", "bottom", null] },
+    "ms": { "type": ["integer", "null"] },
+    "url": { "type": ["string", "null"] },
+    "fields": {
+      "type": ["array", "null"],
+      "items": {
+        "type": "object",
+        "required": ["target"],
+        "properties": {
+          "target": { "type": "integer" },
+          "action": { "type": ["string", "null"], "enum": ["type", "select", "check", null] },
+          "text": { "type": ["string", "null"] },
+          "value": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "question": { "type": ["string", "null"] },
+    "verdict": { "type": ["string", "null"], "enum": ["passed", "failed", "blocked", null] },
+    "evidence": { "type": ["string", "null"] },
+    "risk": { "type": ["string", "null"], "enum": ["none", "destructive", "sensitive", null] }
+  },
+  "examples": [
+    {
+      "thought": "string (raciocinio curto: o que a tela mostra e por que esta e a proxima acao)",
+      "action": "click",
+      "target": 12,
+      "text": null,
+      "value": null,
+      "key": null,
+      "direction": null,
+      "ms": null,
+      "url": null,
+      "fields": null,
+      "question": null,
+      "verdict": null,
+      "evidence": null,
+      "risk": "none"
+    }
+  ]
+}

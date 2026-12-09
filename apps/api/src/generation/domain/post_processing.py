@@ -46,4 +46,6 @@ def post_process_generated_scenarios(raw_response, card_data, default_prefix=Non
             "coverage_score": f"{score}%",
         },
         "test_cases": test_cases,
+        **({"reused_tests": source["reused_tests"]} if isinstance(source.get("reused_tests"), list) and source["reused_tests"] else {}),
+        **({"notices": source["notices"]} if isinstance(source.get("notices"), list) and source["notices"] else {}),
     }

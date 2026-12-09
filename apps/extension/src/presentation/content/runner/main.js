@@ -10,6 +10,7 @@ import { initShortcuts } from './shortcuts.js';
 import { initAlerts } from './alerts.js';
 import { initPerfObservers } from './uiTools.js';
 import { isPerfAutoStored, startPerfAutoLog } from './perfLog.js';
+import { initAgentResume } from './agentController.js';
 
 function bootstrap() {
     // Azure DevOps usa o dashboard/FAB do content principal.
@@ -25,6 +26,7 @@ function bootstrap() {
         const matchedProject = projects.find(p => currentUrl.startsWith(p.url));
         if (matchedProject) {
             injectMinimalRunnerFAB();
+            initAgentResume(); // retoma o agente se a acao anterior recarregou a pagina
             initPauseGuard();
             S.probeEnabled = data.runnerProbe !== false;
             S.alertsEnabled = data.runnerAlerts !== false;

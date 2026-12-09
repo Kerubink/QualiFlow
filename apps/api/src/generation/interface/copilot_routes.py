@@ -5,6 +5,7 @@ from ...auth.interface.middleware import require_auth_session
 from ...shared.clock import now_iso
 from ...shared.interface.responses import error_response, is_development, set_metric_error_code
 from ..container import copilot_service
+from ..domain.agent_step import prepare_skills
 from ..domain.errors import classify_copilot_error
 
 copilot_routes = Blueprint("copilot_routes", __name__)
@@ -50,11 +51,17 @@ def copilot_generate():
         return _invalid_body("Body invalido. Envie cardData no payload.")
 
     try:
+        skills = prepare_skills(body.get("skills"))
+    except ValueError as error:
+        return _invalid_body(str(error))
+
+    try:
         scenarios = copilot_service.generate_scenarios(
             card_data,
             body.get("userFocus"),
             body.get("technicalDetail"),
             body.get("generationSettings"),
+            skills=skills,
             github_token=request.auth_session["accessToken"],
             preferred_model=model.strip() if isinstance(model, str) else None,
         )
@@ -76,8 +83,14 @@ def copilot_evaluate():
         return _invalid_body("Body invalido. Envie cardData no payload.")
 
     try:
+        skills = prepare_skills(body.get("skills"))
+    except ValueError as error:
+        return _invalid_body(str(error))
+
+    try:
         result = copilot_service.evaluate_coverage(
             card_data,
+            skills=skills,
             github_token=request.auth_session["accessToken"],
             preferred_model=model.strip() if isinstance(model, str) else None,
         )

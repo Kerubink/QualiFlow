@@ -50,6 +50,10 @@ export const MODAL_HTML = `    <nav class="qualiflow-rail" aria-label="Navegaç�
                             </div>
                         </div>
  
+                        <label class="qualiflow-ai-opt" title="Antes de criar, a IA compara o pedido com os CTs que o card já tem: reaproveita o que já cobre, atualiza o que precisa de dado novo e cria só o que falta.">
+                            <input type="checkbox" id="qualiflow-reuse-existing" checked> Analisar os CTs existentes antes de criar novos
+                        </label>
+
                         <div class="qualiflow-select-row">
                             <div class="qualiflow-select-group">
                                 <label>Estilo dos Passos:</label>
@@ -80,6 +84,20 @@ export const MODAL_HTML = `    <nav class="qualiflow-rail" aria-label="Navegaç�
  
                         <label class="qualiflow-field-label" for="qualiflow-user-focus">Foco específico</label>
                         <textarea id="qualiflow-user-focus" placeholder="Descreva algo muito pontual onde a IA deve focar..."></textarea>
+
+                        <div id="qualiflow-gen-images" class="qualiflow-gen-images">
+                            <div class="qualiflow-gen-images-head">
+                                <span class="qualiflow-field-label">Imagens e prints</span>
+                                <button type="button" id="qualiflow-gen-images-add" class="qualiflow-btn-inline qualiflow-btn-sm">+ Adicionar</button>
+                            </div>
+                            <input type="file" id="qualiflow-gen-images-input" accept="image/*" multiple hidden>
+                            <div id="qualiflow-gen-images-list" class="qualiflow-gen-images-list"></div>
+                            <p id="qualiflow-gen-images-hint" class="qualiflow-gen-images-hint"></p>
+                            <p id="qualiflow-gen-images-note" class="qualiflow-gen-images-hint" role="status"></p>
+                            <label class="qualiflow-ai-opt" title="Imagens que estão na descrição ou nos critérios do card (Azure DevOps) também são lidas pela IA.">
+                                <input type="checkbox" id="qualiflow-gen-images-card" checked> Analisar também as imagens do card
+                            </label>
+                        </div>
  
                         </section>
 
@@ -124,11 +142,13 @@ export const MODAL_HTML = `    <nav class="qualiflow-rail" aria-label="Navegaç�
                     <button id="qualiflow-tab-cards" type="button" role="tab" aria-controls="qualiflow-dashboard-cards" aria-selected="false" class="qualiflow-tab-btn">Meus Cards</button>
                     <button id="qualiflow-tab-support" type="button" role="tab" aria-controls="qualiflow-dashboard-support" aria-selected="false" class="qualiflow-tab-btn">Suportes</button>
                     <button id="qualiflow-tab-deploy" type="button" role="tab" aria-controls="qualiflow-dashboard-deploy" aria-selected="false" class="qualiflow-tab-btn">Validar Deploy</button>
+                    <button id="qualiflow-tab-estimate" type="button" role="tab" aria-controls="qualiflow-dashboard-estimate" aria-selected="false" class="qualiflow-tab-btn">Estimar Sprint</button>
                 </div>
                 <div id="qualiflow-dashboard-analytics" role="tabpanel" aria-labelledby="qualiflow-tab-analytics" class="qualiflow-tab-content"></div>
                 <div id="qualiflow-dashboard-cards" role="tabpanel" aria-labelledby="qualiflow-tab-cards" class="qualiflow-tab-content qualiflow-hidden"></div>
                 <div id="qualiflow-dashboard-support" role="tabpanel" aria-labelledby="qualiflow-tab-support" class="qualiflow-tab-content qualiflow-hidden"></div>
                 <div id="qualiflow-dashboard-deploy" role="tabpanel" aria-labelledby="qualiflow-tab-deploy" class="qualiflow-tab-content qualiflow-hidden"></div>
+                <div id="qualiflow-dashboard-estimate" role="tabpanel" aria-labelledby="qualiflow-tab-estimate" class="qualiflow-tab-content qualiflow-hidden"></div>
             </div>
         </div>
 
@@ -332,6 +352,37 @@ export const MODAL_HTML = `    <nav class="qualiflow-rail" aria-label="Navegaç�
                             </div>
                             <span id="qualiflow-groq-models-status" class="qualiflow-ui-hint qualiflow-ui-hint-block" role="status" aria-live="polite"></span>
                         </div>
+                    </div>
+
+                    <!-- SKILLS DO AGENTE -->
+                    <div class="qualiflow-u-mt-5" id="qualiflow-skills-section">
+                        <h3 class="qualiflow-ui-settings-heading">Skills do QA (usadas por toda a IA)</h3>
+                        <p class="qualiflow-u-muted qualiflow-u-text-sm qualiflow-u-mb-3">Orientações em texto (formato SKILL.md) que a IA segue em tudo o que faz: gerar e adaptar casos de teste, avaliar cobertura, assistente, rascunho de bug/fix e agente de execução: rotas e regras do seu sistema, dados de teste, login. Importe um .md ou um .zip com várias pastas de skills. Vão em cada pedido à IA, as mais relevantes primeiro. Ficam só neste navegador; nunca coloque senhas ou chaves aqui.</p>
+                        <div class="qualiflow-ui-settings-card">
+                            <h4 class="qualiflow-ui-settings-card-title" id="qualiflow-skill-form-title">Nova skill</h4>
+                            <div class="qualiflow-form-group">
+                                <label class="qualiflow-field-label" for="qualiflow-skill-name">Nome (minúsculas, números e hífen)</label>
+                                <input type="text" id="qualiflow-skill-name" class="qualiflow-input-edit" placeholder="Ex: regras-do-cadastro" maxlength="41">
+                            </div>
+                            <div class="qualiflow-form-group">
+                                <label class="qualiflow-field-label" for="qualiflow-skill-description">Descrição (quando usar)</label>
+                                <input type="text" id="qualiflow-skill-description" class="qualiflow-input-edit" placeholder="Ex: Use ao testar o cadastro de clientes" maxlength="300">
+                            </div>
+                            <div class="qualiflow-form-group">
+                                <label class="qualiflow-field-label" for="qualiflow-skill-content">Conteúdo</label>
+                                <textarea id="qualiflow-skill-content" class="qualiflow-input-edit" rows="6" placeholder="- Rotas: /contratos/novo&#10;- O botão Salvar só habilita com todos os campos obrigatórios"></textarea>
+                            </div>
+                            <div class="qualiflow-u-flex qualiflow-u-wrap qualiflow-u-gap-2">
+                                <button type="button" id="qualiflow-skill-save" class="qualiflow-btn-inline">Salvar skill</button>
+                                <button type="button" id="qualiflow-skill-cancel" class="qualiflow-btn-inline qualiflow-btn-secondary" hidden>Cancelar edição</button>
+                                <label class="qualiflow-btn-inline qualiflow-btn-secondary" for="qualiflow-skill-import">Importar SKILL.md ou .zip</label>
+                                <input type="file" id="qualiflow-skill-import" accept=".md,.zip,text/markdown,text/plain,application/zip" hidden>
+                                <button type="button" id="qualiflow-skill-starters" class="qualiflow-btn-inline qualiflow-btn-secondary">Instalar skills de exemplo</button>
+                            </div>
+                            <span id="qualiflow-skill-status" class="qualiflow-ui-hint qualiflow-ui-hint-block" role="status" aria-live="polite"></span>
+                        </div>
+                        <h4 class="qualiflow-ui-settings-card-title qualiflow-u-mt-5" id="qualiflow-skill-list-title">Skills instaladas</h4>
+                        <ul id="qualiflow-skill-list" class="qualiflow-skill-list" aria-labelledby="qualiflow-skill-list-title"></ul>
                     </div>
                 </div>
 

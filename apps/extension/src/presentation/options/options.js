@@ -6,6 +6,7 @@ import {
 import { setupModelLoaders } from './models.js';
 import { setupDevModeToggle, setupDynamicGroups, setupNavigation } from './navigation.js';
 import { setupRunnerTab } from './runnerProjects.js';
+import { setupSkillsTab } from './agentSkills.js';
 import { restoreOptions, saveOptions } from './settingsForm.js';
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -14,6 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupDynamicGroups();
     setupModelLoaders();
     setupRunnerTab();
+    setupSkillsTab();
     setupDevModeToggle();
     document.getElementById('copilot-login-btn')?.addEventListener('click', startCopilotOAuthLogin);
     document.getElementById('azure-login-btn')?.addEventListener('click', () => startBoardOAuthLogin('azure'));

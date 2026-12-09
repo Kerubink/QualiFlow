@@ -7,6 +7,7 @@ from ...domain.tags import resolve_tags
 from ...domain.test_case_xml import (
     format_local_data_source_xml,
     format_parameters_xml,
+    parse_local_data_source_xml,
     parse_test_steps_xml,
     steps_to_xml,
 )
@@ -76,7 +77,8 @@ def update_test_case(access_token, org_url, project, item, parent_data=None):
     """Atualiza um Test Case existente no Azure."""
     headers = write_headers(access_token, 'application/json-patch+json')
     url = f'{org_url}/{project}/_apis/wit/workitems/{item.get("id_original")}?api-version=7.1'
-    tags = resolve_tags(item, parent_data)
+    # Atualizacao nao herda as tags do card pai: o CT mantem as que ja tem, salvo se o cenario trouxer 'tags' explicitas.
+    tags = resolve_tags(item, None)
 
     patch = [
         {'op': 'replace', 'path': '/fields/System.Title', 'value': item.get('title', '')},
@@ -140,7 +142,7 @@ def get_test_cases_for_work_item(access_token, org_url, project, work_item_id):
         return []
 
     ids_param = ','.join(map(str, test_case_ids))
-    tc_url = f'{org_url}/{project}/_apis/wit/workitems?ids={ids_param}&fields=System.Id,System.Title,System.State,Microsoft.VSTS.TCM.Steps&api-version=7.1'
+    tc_url = f'{org_url}/{project}/_apis/wit/workitems?ids={ids_param}&fields=System.Id,System.Title,System.State,Microsoft.VSTS.TCM.Steps,Microsoft.VSTS.TCM.LocalDataSource&api-version=7.1'
     tc_response = requests.get(tc_url, headers=headers, timeout=30)
 
     if not tc_response.ok:
@@ -156,7 +158,8 @@ def get_test_cases_for_work_item(access_token, org_url, project, work_item_id):
             'id': tc['id'],
             'title': tc.get('fields', {}).get('System.Title', f'Caso de Teste #{tc["id"]}'),
             'state': tc.get('fields', {}).get('System.State', ''),
-            'steps': steps
+            'steps': steps,
+            'parameters': parse_local_data_source_xml(tc.get('fields', {}).get('Microsoft.VSTS.TCM.LocalDataSource', ''))
         })
 
     return result

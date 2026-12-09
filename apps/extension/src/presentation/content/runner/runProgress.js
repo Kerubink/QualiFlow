@@ -13,7 +13,8 @@ import { showToast } from './toast.js';
 import { RuntimeActions } from '../../../contracts/runtimeActions.js';
 import { openConsolidatedFailureDialog } from './bugDialog.js';
 
-export function finishCurrentTestCase(outcome) {
+/** Salva o CT atual. `onDone(true|false)` avisa se o resultado foi gravado (usado pelo agente ao encadear CTs). */
+export function finishCurrentTestCase(outcome, onDone) {
     const tc = S.runnerState.testCases[S.runnerState.currentTcIndex];
     const tcResultMeta = S.runnerState.results.find(r => Number(r.testCaseId) === Number(tc.id));
     // Comment may live in the visible textarea OR in saved state (when box is collapsed)
@@ -27,13 +28,14 @@ export function finishCurrentTestCase(outcome) {
     if (!tcResultMeta) {
         alert(`Erro: Não foi possível correlacionar o Caso de Teste #${tc.id} com nenhuma das execuções iniciadas no Azure.`);
         renderExecutionUI();
+        onDone?.(false);
         return;
     }
 
     // Check if user clicked 'Passed' but there are steps marked 'Failed'
     const hasFailedStep = stepResults.some(s => s.outcome === 'Failed');
     if (outcome === 'Passed' && hasFailedStep) {
-        if (!confirm("Existem passos marcados como FALHA. Deseja realmente concluir o CT como APROVADO?")) return;
+        if (!confirm("Existem passos marcados como FALHA. Deseja realmente concluir o CT como APROVADO?")) { onDone?.(false); return; }
     }
 
     // Auto-mark remaining None steps as passed/failed based on outcome
@@ -58,6 +60,7 @@ export function finishCurrentTestCase(outcome) {
         if (!res || res.error) {
             alert("Erro ao salvar resultado: " + (res?.error || "Resposta vazia"));
             renderExecutionUI();
+            onDone?.(false);
         } else {
             S.runnerState.finalOutcomes[tc.id] = outcome;
             if (!S.runnerState.ctDurations) S.runnerState.ctDurations = {};
@@ -68,8 +71,21 @@ export function finishCurrentTestCase(outcome) {
             if (next) enterCt(next.id);
             if (next) persistRunNow(); else clearPersistedRun();
             renderExecutionUI();
+            onDone?.(true);
         }
     });
+}
+
+/** CTs com resultado salvo: quem os executou passa a ser o responsavel por eles. */
+const executedIds = (st) => Object.keys(st?.finalOutcomes || {}).map(Number);
+
+function notifyReassign(res) {
+    if (!res?.assignee) return;
+    if (res.reassignFailed?.length) {
+        showToast(`Não consegui trocar o responsável de ${res.reassignFailed.length} CT(s) para ${res.assignee}.`, { kind: 'error' });
+    } else if (res.reassigned) {
+        showToast(`Responsável de ${res.reassigned} CT(s) alterado para ${res.assignee}.`, { kind: 'success' });
+    }
 }
 
 export function renderRunCompletedUI(content) {
@@ -114,8 +130,9 @@ export function renderRunCompletedUI(content) {
             if (!confirm(`Encerrar esta execução e iniciar uma nova apenas com os ${failed.size} CT(s) reprovado(s)?`)) return;
             const subset = filterSelected(st.testCases, failed);
             content.innerHTML = '<div class="qualiflow-run-status qualiflow-run-status-ok" role="status">Encerrando a execução atual...</div>';
-            sendRuntimeMessage({ action: RuntimeActions.COMPLETE_TEST_RUN, runId: st.runId, state: 'Completed' }, (res) => {
+            sendRuntimeMessage({ action: RuntimeActions.COMPLETE_TEST_RUN, runId: st.runId, state: 'Completed', executedTestCaseIds: executedIds(st) }, (res) => {
                 if (res && res.error) alert('Erro ao concluir a execução atual: ' + res.error);
+                else notifyReassign(res);
                 S.runnerState = null;
                 notifyRunStateChanged();
                 initializeTestRun(subset);
@@ -134,9 +151,11 @@ export function renderRunCompletedUI(content) {
 
     document.getElementById('qualiflow-complete-run-btn').addEventListener('click', () => {
         content.innerHTML = '<div class="qualiflow-run-status qualiflow-run-status-ok" role="status">Concluindo histórico no servidor...</div>';
-        sendRuntimeMessage({ action: RuntimeActions.COMPLETE_TEST_RUN, runId: S.runnerState.runId, state: 'Completed' }, (res) => {
+        sendRuntimeMessage({ action: RuntimeActions.COMPLETE_TEST_RUN, runId: S.runnerState.runId, state: 'Completed', executedTestCaseIds: executedIds(S.runnerState) }, (res) => {
             if (!res || res.error) {
                 alert("Erro ao concluir Test Run: " + res?.error);
+            } else {
+                notifyReassign(res);
             }
 
             removeStorage('runnerActiveSession', () => {

@@ -1,5 +1,8 @@
 import { setCssDebugSuspended } from './cssDebug.js';
 const QUALIFLOW_UI_HIDE_IDS = [
+    'qualiflow-agent',
+    'qualiflow-agent-hl',
+    'qualiflow-assistant',
     'qualiflow-evidence-overlay',
     'qualiflow-runner-window',
     'qualiflow-runner-bubble',

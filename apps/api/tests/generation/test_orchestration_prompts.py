@@ -6,6 +6,7 @@ import pytest
 
 from src.generation.application.generation_service import GenerationService
 from src.generation.infrastructure.prompts import PromptCatalog
+from src.generation.domain.post_processing import post_process_generated_scenarios
 
 prompts = PromptCatalog()
 
@@ -230,3 +231,84 @@ def test_stream_generation_emits_classified_error_event_when_fallback_also_fails
 
     assert events[-1]["type"] == "error"
     assert events[-1]["error"]["code"] == "AI_KEY_MISSING"
+
+
+def _card_with_existing():
+    xml = (
+        '<steps id="0" last="2"><step id="1" type="ValidateStep">'
+        '<parameterizedString isformatted="true">📸 [EVIDÊNCIA OBRIGATÓRIA] QUANDO abre o contrato</parameterizedString>'
+        '<parameterizedString isformatted="true">Tela abre</parameterizedString></step></steps>'
+    )
+    return {
+        **CARD_DATA,
+        "existing_tests": [
+            {"id": 10, "title": "REG - Contrato abre", "description": "", "xmlStepsRaw": xml},
+            {"id": 11, "title": "REG - Outro", "description": "", "xmlStepsRaw": ""},
+        ],
+    }
+
+
+def test_existing_tests_sao_analisados_antes_de_criar_covered_update_new():
+    plan = [
+        {"id": "CT01", "title": "t1", "type": "Regression", "prefix": "REG", "acceptance_refs": [], "decision": "covered", "existing_test_id": 10, "reason": "ja cobre"},
+        {"id": "CT02", "title": "t2", "type": "Regression", "prefix": "REG", "acceptance_refs": [], "decision": "update", "existing_test_id": 11, "reason": "dado novo"},
+        {"id": "CT03", "title": "t3", "type": "Regression", "prefix": "REG", "acceptance_refs": [], "decision": "new", "existing_test_id": None},
+        {"id": "CT04", "title": "t4", "type": "Regression", "prefix": "REG", "acceptance_refs": [], "decision": "covered", "existing_test_id": 999},
+    ]
+    seen = {}
+
+    def handler(prompt):
+        payload = json.loads(prompt)
+        stage = payload.get("stage")
+        if stage == "decomposition":
+            seen["existing"] = payload["existing_tests"]
+            return {"rules": [], "test_plan": plan}
+        if stage == "batch-generation":
+            seen["batch_plan"] = payload["batch_plan"]
+            return {"test_cases": [{"id": i["id"], "title": i["title"], "bdd_description": "", "steps": []} for i in payload["batch_plan"]]}
+        if stage == "rtm":
+            return {"coverage_analysis": {"rtm_matrix": [], "insights": "x", "coverage_score": "0%"}}
+        raise AssertionError(stage)
+
+    service = GenerationService(FakeAi(handler), prompts)
+    events = list(service.orchestrate_scenario_generation("gemini", {}, _card_with_existing(), "foco", "d", {"objective": "All Objectives"}))
+    result = [p for k, p in events if k == "result"][0]
+
+    assert seen["existing"][0]["steps"][0]["action"] == "QUANDO abre o contrato"  # marcador de evidencia removido, sem XML cru
+    assert [i["id"] for i in seen["batch_plan"]] == ["CT02", "CT03", "CT04"]  # CT01 (covered) nao e gerado; id inexistente vira new
+    assert "existing_test" in seen["batch_plan"][0] and "existing_test" not in seen["batch_plan"][1]
+    assert [r["id"] for r in result["reused_tests"]] == [10]
+    by_title = {c["title"]: c for c in result["test_cases"]}
+    assert by_title["t2"]["id_original"] == 11 and "id_original" not in by_title["t3"]
+    final = post_process_generated_scenarios(result, CARD_DATA)
+    assert final["reused_tests"][0]["id"] == 10
+
+
+def test_tudo_coberto_devolve_so_os_cts_existentes_sem_chamar_lotes():
+    def handler(prompt):
+        payload = json.loads(prompt)
+        if payload.get("stage") == "decomposition":
+            return {"rules": [], "test_plan": [{"id": "CT01", "title": "t", "decision": "covered", "existing_test_id": 10, "reason": "ok"}]}
+        raise AssertionError("nao deveria gerar lote")
+
+    service = GenerationService(FakeAi(handler), prompts)
+    events = list(service.orchestrate_scenario_generation("gemini", {}, _card_with_existing(), "foco", "d", {}))
+    result = [p for k, p in events if k == "result"][0]
+    assert result["total_tests"] == 0 and result["reused_tests"][0]["id"] == 10
+
+
+def test_reuse_desligado_ignora_os_cts_existentes():
+    seen = {}
+
+    def handler(prompt):
+        payload = json.loads(prompt)
+        if payload.get("stage") == "decomposition":
+            seen["existing"] = payload["existing_tests"]
+            return {"rules": [], "test_plan": [{"id": "CT01", "title": "t", "type": "Functional", "prefix": "FUNC", "acceptance_refs": []}]}
+        if payload.get("stage") == "batch-generation":
+            return {"test_cases": [{"id": "CT01", "title": "t", "bdd_description": "", "steps": []}]}
+        return {"coverage_analysis": {"rtm_matrix": [], "insights": "x", "coverage_score": "0%"}}
+
+    service = GenerationService(FakeAi(handler), prompts)
+    list(service.orchestrate_scenario_generation("gemini", {}, _card_with_existing(), "f", "d", {"reuseExisting": False}))
+    assert seen["existing"] == []

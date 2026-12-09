@@ -10,9 +10,11 @@ class AzureDevOpsGateway:
 
     get_work_item = staticmethod(work_items.get_work_item)
     fetch_deploy_work_items = staticmethod(work_items.fetch_deploy_work_items)
+    fetch_sprint_raw_items = staticmethod(work_items.fetch_sprint_raw_items)
     get_test_runner_cards = staticmethod(work_items.get_test_runner_cards)
     get_support_cards = staticmethod(work_items.get_support_cards)
     update_work_items_state = staticmethod(work_items.update_work_items_state)
+    update_work_items_assignee = staticmethod(work_items.update_work_items_assignee)
     create_bug_from_failure = staticmethod(work_items.create_bug_from_failure)
     create_fix_from_failures = staticmethod(work_items.create_fix_from_failures)
 
@@ -20,6 +22,7 @@ class AzureDevOpsGateway:
     get_test_case_analytics = staticmethod(reports.get_test_case_analytics)
 
     create_test_case = staticmethod(test_cases.create_test_case)
+    update_test_case = staticmethod(test_cases.update_test_case)
     get_test_cases_for_work_item = staticmethod(test_cases.get_test_cases_for_work_item)
 
     get_test_points_for_test_cases = staticmethod(test_runs.get_test_points_for_test_cases)

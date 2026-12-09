@@ -13,6 +13,10 @@ from ...shared.log import log
 from ..domain.criteria import parse_acceptance_criteria
 from ..domain.deduplication import remove_duplicate_scenarios
 from ..domain.errors import classify_ai_error
+from ..domain.existing_tests import apply_reuse_decisions, attach_existing_ids, digest_existing_tests
+from ..domain.assistant_chat import prepare_context, prepare_messages
+from ..domain.images import analysis_to_text, image_refs
+from ..domain.estimation import normalize_estimates, prepare_cards, prepare_reference
 from ..domain.failure_report import normalize_report, prepare_failures, prepare_work_item
 from ..domain.planning import fallback_test_plan, prefix_for_type, resolve_chunk_size, split_in_chunks
 from ..domain.post_processing import post_process_generated_scenarios
@@ -47,8 +51,28 @@ class GenerationService:
 
     # --- Pipelines (generators de eventos internos) ---
 
+    def _analyze_images(self, selected_ai, ai_settings, card_data, user_focus, images, github_token):
+        """Le as imagens (prints do QA e do card) uma vez e devolve (texto da analise, aviso para o QA). Nunca derruba a geracao."""
+        if not images:
+            return "", None
+        if not self._ai.supports_vision(selected_ai):
+            log("geracao", "imagens ignoradas: provedor sem visao", ia=selected_ai, imagens=len(images))
+            return "", "O provedor de IA escolhido nao le imagens; elas foram ignoradas. Use Gemini ou Copilot (modo SDK) para analisa-las."
+        try:
+            prompt = self._prompts.build_image_analysis_prompt(card_data, user_focus, image_refs(images))
+            parsed = self._ai.vision_json_prompt(
+                selected_ai, ai_settings, prompt, [{"mimeType": i["mimeType"], "data": i["data"]} for i in images], 0.1, github_token
+            )
+            text = analysis_to_text(self._prompts.validate_image_analysis(parsed))
+            log("geracao", "imagens analisadas", imagens=len(images), texto=len(text))
+            return text, None
+        except Exception as error:
+            log("geracao", "analise das imagens FALHOU, seguindo sem elas", erro=f"{type(error).__name__}: {error}")
+            return "", "Nao consegui analisar as imagens; a geracao seguiu sem elas."
+
     def orchestrate_scenario_generation(
-        self, selected_ai, ai_settings, card_data, user_focus, technical_detail, generation_settings, github_token=None
+        self, selected_ai, ai_settings, card_data, user_focus, technical_detail, generation_settings, github_token=None,
+        images=None,
     ):
         """Generator: yields ('progress', dict) durante o processo e ('result', dict) ao final."""
         yield "progress", {"stage": "analyzing", "message": "Analisando regras e decompondo os cenarios..."}
@@ -62,8 +86,25 @@ class GenerationService:
             tipo=(generation_settings or {}).get("type"),
         )
 
+        notices = []
+        image_analysis = ""
+        if images:
+            yield "progress", {"stage": "analyzing", "message": f"Analisando {len(images)} imagem(ns)..."}
+            image_analysis, image_notice = yield from self._await_ai(
+                lambda: self._analyze_images(selected_ai, ai_settings, card_data, user_focus, images, github_token),
+                {"stage": "analyzing", "message": f"Analisando {len(images)} imagem(ns)..."},
+            )
+            if image_notice:
+                notices.append(image_notice)
+
+        existing_digest = []
+        if (generation_settings or {}).get("reuseExisting", True) is not False:
+            existing_digest = digest_existing_tests((card_data or {}).get("existing_tests"))
+        if existing_digest:
+            yield "progress", {"stage": "analyzing", "message": f"Analisando os {len(existing_digest)} CTs que o card ja tem..."}
         decomposition_prompt = self._prompts.build_decomposition_prompt(
-            card_data, user_focus, technical_detail, generation_settings, criteria_list
+            card_data, user_focus, technical_detail, generation_settings, criteria_list, existing_tests=existing_digest,
+            image_analysis=image_analysis,
         )
 
         try:
@@ -81,6 +122,14 @@ class GenerationService:
         test_plan = (decomposition or {}).get("test_plan") if isinstance(decomposition, dict) else None
         if not isinstance(test_plan, list) or not test_plan:
             test_plan = fallback_test_plan(criteria_list, generation_settings)
+
+        reused_tests, update_map = [], {}
+        if existing_digest:
+            test_plan, reused_tests, update_map = apply_reuse_decisions(test_plan, existing_digest)
+            log(
+                "geracao", "CTs existentes analisados",
+                existentes=len(existing_digest), ja_cobertos=len(reused_tests), a_atualizar=len(update_map), novos=len(test_plan) - len(update_map),
+            )
 
         chunk_size = resolve_chunk_size((ai_settings or {}).get("generationChunkSize"))
 
@@ -111,6 +160,7 @@ class GenerationService:
                 user_focus,
                 technical_detail,
                 already_generated=generated_tests,
+                image_analysis=image_analysis,
             )
             try:
                 batch_result = yield from self._await_ai(
@@ -135,6 +185,7 @@ class GenerationService:
                 continue
             batch_cases = batch_result.get("test_cases") if isinstance(batch_result, dict) else None
             batch_cases = batch_cases if isinstance(batch_cases, list) else []
+            batch_cases = attach_existing_ids(batch_cases, update_map, batch_plan)
             # Remove na hora o que o modelo repetiu em relacao aos lotes anteriores (e dentro do proprio lote), para
             # que os proximos lotes ja recebam a lista sem repeticoes em `already_generated`.
             unique_cases, duplicates = remove_duplicate_scenarios([*generated_tests, *batch_cases])
@@ -147,6 +198,18 @@ class GenerationService:
                 repetidos_removidos=len(duplicates) or None,
             )
 
+        if not generated_tests and reused_tests and not test_plan:
+            # Tudo ja estava coberto pelos CTs existentes: nada a criar, o resultado so informa quais CTs cobrem.
+            yield "progress", {"stage": "done", "message": "Os CTs existentes ja cobrem o pedido."}
+            yield "result", {
+                "total_criterios": len(criteria_list),
+                "total_tests": 0,
+                "coverage_analysis": {"rtm_matrix": [], "insights": "Os CTs existentes do card ja cobrem o que foi pedido.", "coverage_score": "100%"},
+                "test_cases": [],
+                "reused_tests": reused_tests,
+                **({"notices": notices} if notices else {}),
+            }
+            return
         if not generated_tests:
             raise RuntimeError("Nao foi possivel gerar casos de teste no lote.")
 
@@ -163,6 +226,8 @@ class GenerationService:
             "total_tests": len(generated_tests),
             "coverage_analysis": final_coverage,
             "test_cases": generated_tests,
+            **({"reused_tests": reused_tests} if reused_tests else {}),
+            **({"notices": notices} if notices else {}),
         }
 
     def orchestrate_scenario_adaptation(
@@ -302,6 +367,34 @@ class GenerationService:
         log("falha", "rascunho concluido", tipo=kind)
         return report
 
+    def suggest_story_points(self, selected_ai, ai_settings, cards, reference, github_token=None):
+        """Sugestao de story points (e esforco de teste) para cards sem pontuacao. So le: nada vai para o board.
+
+        ValueError se a entrada for invalida. Cards que a IA nao devolveu ficam fora da lista de retorno.
+        """
+        prepared = prepare_cards(cards)
+        log("estimativa", "sugestao iniciada", ia=selected_ai, cards=len(prepared))
+        prompt = self._prompts.build_sprint_estimate_prompt(prepared, prepare_reference(reference))
+        parsed = self._ai.json_prompt(selected_ai, ai_settings, prompt, 0.2, github_token)
+        estimates = normalize_estimates(self._prompts.validate_sprint_estimate(parsed), prepared)
+        log("estimativa", "sugestao concluida", sugeridos=len(estimates))
+        return estimates
+
+    def assistant_reply(self, selected_ai, ai_settings, context, messages, github_token=None):
+        """Resposta do assistente de QA do runner (texto livre) para a ultima mensagem do QA.
+
+        ValueError se o historico for invalido. O contexto (card, CT atual, console) e sempre reenviado pelo
+        cliente: o backend nao guarda conversa.
+        """
+        prepared = prepare_messages(messages)
+        log("assistente", "resposta iniciada", ia=selected_ai, mensagens=len(prepared))
+        prompt = self._prompts.build_runner_assistant_prompt(prepare_context(context), prepared)
+        reply = str(self._ai.text_prompt(selected_ai, ai_settings, prompt, 0.4, github_token) or "").strip()
+        if not reply:
+            raise RuntimeError("O assistente devolveu uma resposta vazia.")
+        log("assistente", "resposta concluida")
+        return reply
+
     def evaluate_coverage(self, selected_ai, card_data, ai_settings, github_token=None):
         card_data = card_data or {}
         log("cobertura", "avaliacao iniciada", ia=selected_ai, card=_card_label(card_data))
@@ -317,7 +410,8 @@ class GenerationService:
     # --- Eventos de streaming (a interface serializa cada evento como uma linha NDJSON) ---
 
     def stream_generation(
-        self, selected_ai, ai_settings, card_data, user_focus, technical_detail, generation_settings, github_token=None
+        self, selected_ai, ai_settings, card_data, user_focus, technical_detail, generation_settings, github_token=None,
+        images=None,
     ):
         """Generator de eventos: {"type": "progress", ...} | {"type": "result", "data": ...} |
         {"type": "error", "error": {code, message}, "cause": Exception}."""
@@ -332,6 +426,7 @@ class GenerationService:
                 technical_detail,
                 generation_settings,
                 github_token=github_token,
+                images=images,
             ):
                 if kind == "progress":
                     yield {"type": "progress", **payload}

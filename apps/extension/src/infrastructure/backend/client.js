@@ -2,6 +2,7 @@
 // Centraliza chamadas de IA (Gemini/Groq/Copilot) e streaming NDJSON de progresso.
 
 import { normalizeBackendUrl } from "../../domain/backendUrl.js";
+import { selectEnabledSkills } from "../../domain/agentSkills.js";
 
 export function getBackendUrl(settings) {
 	return normalizeBackendUrl(settings?.copilotBackendUrl);
@@ -16,9 +17,22 @@ function buildAuthHeaders(settings) {
 	return sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {};
 }
 
-// Extrai apenas as credenciais de IA relevantes (nunca envia PAT/tokens de board).
-export function buildAiSettingsPayload(settings) {
+// Texto usado para escolher as skills mais relevantes ao pedido (card, caso de teste, foco do QA).
+export function relevanceText(...parts) {
+	return parts.map((part) => (typeof part === "string" ? part : JSON.stringify(part ?? ""))).join(" ").slice(0, 8000);
+}
+
+// Skills do QA (ativas, as mais relevantes primeiro) que acompanham qualquer pedido de IA.
+export function buildSkillsPayload(settings, relevance = "") {
+	return selectEnabledSkills(settings?.agentSkills, relevance);
+}
+
+// Extrai apenas as credenciais de IA relevantes (nunca envia PAT/tokens de board). Com `relevance` (texto do pedido),
+// inclui as skills do QA em `skills`; `relevance === false` as omite (o agente envia as skills no proprio campo).
+export function buildAiSettingsPayload(settings, relevance = "") {
+	const skills = relevance === false ? [] : buildSkillsPayload(settings, relevance);
 	return {
+		...(skills.length ? { skills } : {}),
 		geminiKey: settings?.geminiKey || "",
 		geminiModel: settings?.geminiModel || "",
 		groqKey: settings?.groqKey || "",
@@ -37,6 +51,15 @@ async function readErrorBody(response) {
 		}
 	}
 	return null;
+}
+
+export async function getJson(path, settings) {
+	const response = await fetch(`${getBackendUrl(settings)}${path}`, { headers: buildAuthHeaders(settings) });
+	const body = await readErrorBody(response);
+	if (!response.ok || body?.success === false) {
+		throw new Error(body?.error?.message || `Erro no backend (${response.status}).`);
+	}
+	return body;
 }
 
 export async function postJson(path, payload, settings) {

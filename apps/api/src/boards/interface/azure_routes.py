@@ -137,6 +137,21 @@ def azure_deploy_validation():
         return board_error_response(error)
 
 
+@azure_routes.post("/api/board/azure/sprint-estimation")
+def azure_sprint_estimation():
+    token_data, error = require_board_session("microsoft")
+    if error:
+        return error
+    body = request.get_json(silent=True) or {}
+    if not body.get("iterationPath"):
+        return jsonify({"success": False, "error": {"code": "INVALID_BODY", "message": "Selecione uma Sprint/Iteration."}}), 400
+    try:
+        data = azure_service.get_sprint_estimation(token_data["accessToken"], body.get("orgUrl"), body.get("project"), body.get("iterationPath"))
+        return jsonify({"success": True, "data": data})
+    except Exception as error:
+        return board_error_response(error)
+
+
 @azure_routes.post("/api/board/azure/test-runner-cards")
 def azure_test_runner_cards():
     token_data, error = require_board_session("microsoft")
@@ -324,6 +339,26 @@ def azure_work_items_state():
         return board_error_response(error)
 
 
+@azure_routes.post("/api/board/azure/work-items-assignee")
+def azure_work_items_assignee():
+    token_data, error = require_board_session("microsoft")
+    if error:
+        return error
+    body = request.get_json(silent=True) or {}
+    ids = body.get("ids")
+    if not isinstance(ids, list) or not ids or not all(isinstance(i, (int, str)) for i in ids):
+        return jsonify({"error": "ids deve ser uma lista nao vazia.", "code": "INVALID_BODY"}), 400
+    try:
+        data = azure_service.update_work_items_assignee(
+            token_data["accessToken"], body.get("orgUrl"), body.get("project"), ids, body.get("assignedTo")
+        )
+        return jsonify({"success": not data["failed"], **data})
+    except ValueError as error:
+        return jsonify({"error": str(error), "code": "INVALID_BODY"}), 400
+    except Exception as error:
+        return board_error_response(error)
+
+
 @azure_routes.post("/api/board/azure/attachment")
 def azure_attachment():
     token_data, error = require_board_session("microsoft")
@@ -341,6 +376,25 @@ def azure_attachment():
             body.get("base64Content"),
             body.get("comment"),
         )
+        return jsonify({"success": True, "data": data})
+    except Exception as error:
+        return board_error_response(error)
+
+
+@azure_routes.post("/api/board/azure/test-case-update")
+def azure_test_case_update():
+    token_data, error = require_board_session("microsoft")
+    if error:
+        return error
+    body = request.get_json(silent=True) or {}
+    item = body.get("item") or {}
+    try:
+        test_case_id = int(item.get("id_original"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "item.id_original deve ser o id numerico do Test Case.", "code": "INVALID_BODY"}), 400
+    item = {**item, "id_original": test_case_id}
+    try:
+        data = azure_service.update_test_case(token_data["accessToken"], body.get("orgUrl"), body.get("project"), item, body.get("parentData"))
         return jsonify({"success": True, "data": data})
     except Exception as error:
         return board_error_response(error)

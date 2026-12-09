@@ -1,6 +1,6 @@
 import { escapeHtml } from '../dashboard/helpers.js';
 import { S } from './state.js';
-import { buildEvidenceButtonHtml, buildEvidenceStripHtml, getEvidenceListFor } from './evidenceIndicators.js';
+import { buildEvidenceButtonHtml, buildEvidenceStripHtml, evidenceKeyFor, getEvidenceListFor } from './evidenceIndicators.js';
 import { openEvidencePanel } from './evidencePanel.js';
 import { sanitize } from './helpers.js';
 import { finishCurrentTestCase, renderRunCompletedUI } from './runProgress.js';
@@ -12,6 +12,7 @@ import { renderHeaderTimer } from './headerBar.js';
 import { logEvent } from './runLog.js';
 import { openBugDialog } from './bugDialog.js';
 import { currentStepIndex, formatDuration, summarizeRun } from '../../../domain/runTimer.js';
+import { highlightParameters, parameterEntries } from '../../../domain/stepParameters.js';
 
 const OUTCOME_LABELS = {
     None: 'Resultado geral',
@@ -47,6 +48,14 @@ function goToCt(fromTc, index) {
     const next = S.runnerState.testCases[index];
     if (next) enterCt(next.id);
     renderExecutionUI();
+}
+
+/** Valores dos parametros (@campo) do CT, como preenchidos no gerador. */
+function buildParamsHtml(tc) {
+    const rows = parameterEntries(tc.parameters);
+    if (!rows.length) return '';
+    return `<details class="qualiflow-run-params" open><summary>Parâmetros (${rows.length})</summary><dl>${
+        rows.map(([name, value]) => `<dt>@${escapeHtml(name)}</dt><dd>${escapeHtml(value)}</dd>`).join('')}</dl></details>`;
 }
 
 function buildSummaryHtml() {
@@ -119,7 +128,8 @@ export function renderExecutionUI() {
         <div class="qualiflow-card qualiflow-run-ct-card">
             <div class="qualiflow-run-id">CT #${tc.id}</div>
             <div class="qualiflow-run-ct-title">${sanitize(tc.title)}</div>
-            <div id="qualiflow-ct-evidence-strip" class="qualiflow-u-mt-2">${buildEvidenceStripHtml(ctEvidenceList, 'CT')}</div>
+            ${buildParamsHtml(tc)}
+            <div id="qualiflow-ct-evidence-strip" class="qualiflow-u-mt-2">${buildEvidenceStripHtml(ctEvidenceList, 'CT', evidenceKeyFor(tc.id, null))}</div>
         </div>
         ${paused ? '<div class="qualiflow-run-paused-banner" role="status">Teste pausado. O cronômetro está parado e as ações ficam bloqueadas até retomar.</div>' : ''}
 
@@ -195,7 +205,7 @@ export function renderExecutionUI() {
         });
     });
 
-    document.getElementById('qualiflow-save-tc').addEventListener('click', saveCurrentCt);
+    document.getElementById('qualiflow-save-tc').addEventListener('click', () => saveCurrentCt());
 }
 
 function activeTc() {
@@ -205,16 +215,16 @@ function activeTc() {
 }
 
 /** Salva o CT atual no Azure e avanca (botao e atalho Alt+Shift+Enter). */
-export function saveCurrentCt() {
+export function saveCurrentCt(onDone) {
     const tc = activeTc();
-    if (!tc || isPaused()) return;
+    if (!tc || isPaused()) { onDone?.(false); return; }
     persistLiveFields(tc);
     let finalOutcome = S.runnerState.overallOutcomes[tc.id] || 'None';
     if (finalOutcome === 'None') {
         const hasFailed = (S.runnerState.stepResults[tc.id] || []).some(s => s.outcome === 'Failed');
         finalOutcome = hasFailed ? 'Failed' : 'Passed';
     }
-    finishCurrentTestCase(finalOutcome);
+    finishCurrentTestCase(finalOutcome, onDone);
 }
 
 /** Passo-alvo dos atalhos: o primeiro sem resultado; se todos tem resultado, o ultimo. */
@@ -316,19 +326,20 @@ function renderStepsForExecution(tc) {
                 <span class="qualiflow-run-step-title">Passo ${s.order}</span>
                 <span class="qualiflow-run-step-badge ${badge.cls}">${badge.text}</span>
                 ${isCurrent ? '<span class="qualiflow-run-step-now">Atual</span>' : ''}
+                ${s.needs_evidence ? '<span class="qualiflow-run-step-ev" title="Este passo exige evidência (print ou vídeo)">📸 Evidência obrigatória</span>' : ''}
                 <span class="qualiflow-u-grow"></span>
                 ${duration}
             </div>
             <div class="qualiflow-run-step-body">
                 <div class="qualiflow-run-field">
                     <div class="qualiflow-run-field-label">Ação</div>
-                    <div class="qualiflow-run-field-text">${sanitize(s.action) || '<span class="qualiflow-run-field-empty">Não informada</span>'}</div>
+                    <div class="qualiflow-run-field-text">${highlightParameters(sanitize(s.action), tc.parameters) || '<span class="qualiflow-run-field-empty">Não informada</span>'}</div>
                 </div>
                 <div class="qualiflow-run-field qualiflow-run-field-expected">
                     <div class="qualiflow-run-field-label">Resultado esperado</div>
-                    <div class="qualiflow-run-field-text">${sanitize(s.expected) || '<span class="qualiflow-run-field-empty">Não informado</span>'}</div>
+                    <div class="qualiflow-run-field-text">${highlightParameters(sanitize(s.expected), tc.parameters) || '<span class="qualiflow-run-field-empty">Não informado</span>'}</div>
                 </div>
-                <div class="step-evidence-strip qualiflow-run-step-strip" data-idx="${idx}">${buildEvidenceStripHtml(stepEvs, `Passo ${s.order}`)}</div>
+                <div class="step-evidence-strip qualiflow-run-step-strip" data-idx="${idx}">${buildEvidenceStripHtml(stepEvs, `Passo ${s.order}`, evidenceKeyFor(tc.id, idx))}</div>
             </div>
             <div class="qualiflow-run-step-actions">
                 <button type="button" class="step-btn pass-btn qualiflow-btn-inline qualiflow-btn-sm qualiflow-run-step-btn${passActive ? ' is-active' : ''}" data-idx="${idx}" aria-pressed="${passActive}">Aprovar</button>

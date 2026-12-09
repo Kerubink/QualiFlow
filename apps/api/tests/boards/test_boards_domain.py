@@ -149,3 +149,15 @@ def test_build_test_case_description_lists_numbered_steps():
     )
 
     assert text == "DADO x\n\nPassos do Teste:\n1. Acao: a | Esperado: b\n2. Acao: c | Esperado: d"
+
+
+def test_roundtrip_evidencia_e_parametros():
+    from src.boards.domain.test_case_xml import format_local_data_source_xml, parse_local_data_source_xml
+    steps = parse_test_steps_xml(steps_to_xml([
+        {"action": "QUANDO abre @empresa & \"x\"", "expected": "ok", "needs_evidence": True},
+        {"action": "DADO algo", "expected": "y"},
+    ]))
+    assert steps[0]["action"] == 'QUANDO abre @empresa & "x"'
+    assert steps[0]["needs_evidence"] is True and steps[1]["needs_evidence"] is False
+    params = parse_local_data_source_xml(format_local_data_source_xml({"@empresa": "Acme & Cia", "@valor": "R$ 100,00"}))
+    assert params == {"empresa": "Acme & Cia", "valor": "R$ 100,00"}

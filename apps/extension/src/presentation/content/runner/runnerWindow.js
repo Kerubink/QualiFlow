@@ -6,6 +6,8 @@ import { togglePause } from './executionView.js';
 import { bindHeaderTimer, renderHeaderTimer } from './headerBar.js';
 import { toggleHub } from './hub.js';
 import { toggleCriteria } from './criteriaPanel.js';
+import { toggleAssistant } from './assistantPanel.js';
+import { toggleAgent } from './agentPanel.js';
 import { toggleUiToolbar } from './uiToolbar.js';
 import { disableDockFix, enableDockFix } from './dockFix.js';
 import { toggleConsole, updateConsoleBadge } from './consolePanel.js';
@@ -32,6 +34,12 @@ export function openRunnerWindow() {
                     <button type="button" id="qualiflow-runner-console" class="qualiflow-close qualiflow-run-hdr-icon" aria-pressed="false" aria-label="Console" title="Console">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
                         <span id="qualiflow-console-badge" class="qualiflow-run-hdr-badge" hidden>0</span>
+                    </button>
+                    <button type="button" id="qualiflow-runner-agent" class="qualiflow-close qualiflow-run-hdr-icon" aria-pressed="false" aria-label="Agente de execução" title="Agente de execução (executa o passo na página)">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="2"></rect><path d="M12 8V4M9 13h.01M15 13h.01M9 17h6"></path></svg>
+                    </button>
+                    <button type="button" id="qualiflow-runner-assistant" class="qualiflow-close qualiflow-run-hdr-icon" aria-pressed="false" aria-label="Assistente de QA" title="Assistente de QA">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"></path><path d="M8 9h8M8 13h5"></path></svg>
                     </button>
                     <button type="button" id="qualiflow-runner-uitools" class="qualiflow-close qualiflow-run-hdr-icon" aria-pressed="false" aria-label="Ferramentas de UI e UX" title="Ferramentas de UI e UX (Alt+U)">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 005.4 5.4l-9.4 9.4a2.1 2.1 0 01-3-3z"></path><path d="M16 4l4 4"></path></svg>
@@ -62,6 +70,8 @@ export function openRunnerWindow() {
         initSettingsMenu(w, { isDocked: () => docked, toggleDock: () => setDocked(w, !docked) });
         document.getElementById('qualiflow-runner-hub').addEventListener('click', toggleHub);
         document.getElementById('qualiflow-runner-criteria').addEventListener('click', toggleCriteria);
+        document.getElementById('qualiflow-runner-assistant').addEventListener('click', toggleAssistant);
+        document.getElementById('qualiflow-runner-agent').addEventListener('click', toggleAgent);
         document.getElementById('qualiflow-runner-uitools').addEventListener('click', toggleUiToolbar);
         document.getElementById('qualiflow-runner-console').addEventListener('click', toggleConsole);
         document.addEventListener('qualiflow:probe-event', updateConsoleBadge);

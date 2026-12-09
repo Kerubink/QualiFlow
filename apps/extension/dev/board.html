@@ -96,6 +96,17 @@
     </section>
 
     <section class="panel">
+      <h2 style="font-size:15px">IA real no assistente e no agente (Copilot)</h2>
+      <p class="meta">Liga o Assistente de QA do runner ao backend local (<code>python -m src.server</code> em <code>apps/api</code>, porta 3000) e ao seu GitHub Copilot. O restante da IA continua simulado.</p>
+      <label class="check"><input type="checkbox" id="o-real"> Usar IA real no assistente e no agente</label>
+      <div class="row">
+        <button class="pg-btn" id="copilot-login" type="button">Entrar com GitHub (Copilot)</button>
+        <span class="meta" id="copilot-status" role="status">Verificando…</span>
+      </div>
+      <p class="meta" id="copilot-link" hidden></p>
+    </section>
+
+    <section class="panel">
       <h2 style="font-size:15px">Roteiro de teste</h2>
       <ol class="todo">
         <li><b>Configurações</b> (FAB &gt; engrenagem): já vêm preenchidas (IA e Azure simulados). Troque a IA para ver o rótulo mudar.</li>

@@ -88,6 +88,23 @@ export function renderScenarios(data, options = {}) {
         `;
     }
 
+    const notices = Array.isArray(data?.notices) ? data.notices : [];
+    if (notices.length) {
+        const warn = document.createElement('div');
+        warn.className = 'qualiflow-sc-reused is-warn';
+        warn.innerHTML = notices.map((n) => `<div>⚠️ ${esc(n)}</div>`).join('');
+        list.appendChild(warn);
+    }
+
+    const reused = Array.isArray(data?.reused_tests) ? data.reused_tests : [];
+    if (reused.length) {
+        const note = document.createElement('div');
+        note.className = 'qualiflow-sc-reused';
+        note.innerHTML = `<strong>${reused.length} CT(s) existente(s) já cobrem o que foi pedido — não foram recriados:</strong><ul>${
+            reused.map((r) => `<li><b>#${esc(r.id)}</b> ${esc(r.title)}${r.reason ? `<br><span>${esc(r.reason)}</span>` : ''}</li>`).join('')}</ul>`;
+        list.appendChild(note);
+    }
+
     const selHeader = document.createElement('div');
     selHeader.className = 'qualiflow-select-all-header';
     selHeader.innerHTML = `

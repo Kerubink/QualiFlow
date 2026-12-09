@@ -33,3 +33,10 @@ test('resolveScenarioAssignee usa valido, cai no padrao ou remove', () => {
     assert.equal(resolveScenarioAssignee('invalido', 'qa@x.com'), 'qa@x.com');
     assert.equal(resolveScenarioAssignee(undefined, undefined), undefined);
 });
+
+test('pickExecutorAssignee: usa o e-mail do QA so se for valido no Azure', async () => {
+    const { pickExecutorAssignee } = await import('../../src/domain/board.js');
+    assert.equal(pickExecutorAssignee(' isabel@dbc.com.br '), 'isabel@dbc.com.br');
+    assert.equal(pickExecutorAssignee('sem-arroba'), null);
+    assert.equal(pickExecutorAssignee(undefined), null);
+});

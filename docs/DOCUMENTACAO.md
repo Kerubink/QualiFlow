@@ -191,6 +191,7 @@ Content scripts configurados:
 Recursos do runner (execucao de testes):
 - Cabecalho da janela: cronometro compacto do CT com botao de pausar/retomar, criterios de aceite, HUB, engrenagem (configuracoes), minimizar e
   fechar. A engrenagem concentra: Autopreencher campos, Depurador CSS, Zerar cronometro do CT e Encerrar sessao.
+  - Ao encerrar o run ("Encerrar sessao e fechar run" ou "Re-executar reprovados"), o e-mail do QA das Configuracoes passa a ser o responsavel (`System.AssignedTo`) dos CTs executados, mesmo que outra pessoa os tenha escrito. Sem e-mail valido nas configuracoes nada muda; falha na troca nao desfaz o encerramento e aparece num aviso.
 - Ordem do corpo: resumo compacto, titulo do CT, PASSOS (foco principal), resultado geral/observacao/evidencias do CT e rodape
   fixo (Anterior, Pular, Salvar e avancar).
 - Criterios de aceite (painel flutuante, arrastavel e redimensionavel): mostra os criterios de aceite e a descricao do card pai (PBI da sessao) via `GET_WORK_ITEM_CRITERIA`, com HTML sanitizado e botao Atualizar.
@@ -223,6 +224,42 @@ Recursos do runner (execucao de testes):
   (passos, esperado) e do que o QA anotou, com ambiente e console/rede. O texto e so um rascunho editavel.
 - Bug/fix geral: na tela "Execucao finalizada", "Bug / fix geral dos reprovados (N)" condensa todos os CTs reprovados em um
   unico bug ou fix (IA agrupa falhas com a mesma causa; os CTs de origem entram nos detalhes tecnicos).
+- Assistente de QA (icone de balao no cabecalho): chat flutuante e arrastavel que usa a IA das configuracoes. A cada mensagem
+  vai o contexto atual: card e criterios de aceite, CT e passo em execucao (com as anotacoes), progresso da run, ambiente,
+  notas do HUB e, se o QA deixar marcado, os erros de console e rede. Acoes rapidas: explicar o passo, dados de teste,
+  casos de borda, analisar console, conferir criterios, redigir anotacao e o que retestar. O assistente so aconselha: nao
+  marca resultado nem cria bug; "Usar na anotacao do passo" apenas preenche o campo para o QA revisar. A conversa dura ate a
+  run mudar e "Limpar" a apaga.
+- Agente de execucao (icone de robo no cabecalho): executa o passo atual (ou o caso de teste inteiro) na propria pagina testada.
+  A cada volta ele observa a pagina (lista numerada de elementos interativos, texto visivel, alertas e, se o provedor aceitar
+  imagem, uma captura de tela reduzida), pede a proxima acao ao backend (`POST /api/agent/step`) e a executa: clicar, digitar,
+  selecionar, marcar, pressionar tecla, rolar, esperar ou abrir uma pagina da mesma origem. Ele escolhe elementos pelo numero da
+  observacao, nunca por coordenada. Controle do QA:
+  - por padrao cada acao pede aprovacao ("Aprovar cada acao"); acoes destrutivas (excluir, pagar, cancelar conta...) pedem
+    aprovacao mesmo com a opcao desligada, e campos secretos (senha, cartao, codigos) nunca sao preenchidos nem lidos;
+  - quando trava (captcha, dado que nao tem, tela inesperada, laco), o agente pede ajuda: o QA faz na mao e continua, passa
+    um dado ("o CPF valido e ...") ou assume o passo;
+  - o agente propoe o veredito (passou/falhou) com a evidencia; o QA aceita ou discorda. Ao aceitar, o passo e marcado, a
+    evidencia vai na anotacao ("[Agente] ...") e a captura e anexada ao passo (opcoes no painel);
+  - imagens: o gerador aceita prints do QA (botao Adicionar, Ctrl+V nos campos de texto ou arrastar; ate 6) e, por padrao, tambem le as imagens da descricao e dos criterios do card (Azure DevOps, buscadas na pagina com a sessao do QA). A IA descreve cada imagem (campos, rotulos, valores, regras) e essa leitura alimenta planejamento e geracao. Exige Gemini ou Copilot em modo SDK; com Groq ou Copilot sem SDK as imagens sao ignoradas e aparece um aviso. Imagens do card em Jira ainda nao sao lidas (so os prints enviados pelo QA).
+  - gerador: com CTs ja vinculados ao card, a IA os compara com o pedido antes de criar (opcao "Analisar os CTs existentes antes de criar novos", ligada por padrao): cada item do plano vira `covered` (um CT existente ja cobre: nada e gerado e o CT aparece num aviso com o motivo), `update` (gera a versao atualizada ligada ao ID do CT existente; ao salvar no Azure esse CT e atualizado em vez de criar outro, e so IDs de CTs vinculados ao card sao aceitos: qualquer outro vira CT novo; as tags do CT sao mantidas) ou `new`. Decisao invalida ou id inexistente vira `new`.
+  - runner: o CT mostra os valores dos parametros (@campo) preenchidos no gerador, no texto dos passos (destacados) e numa lista "Parametros"; o agente recebe os passos ja com os valores. Passos que exigem evidencia aparecem com o selo "Evidencia obrigatoria" (o marcador textual gravado no Azure nao aparece mais). Valores vem do Data Source local do Test Case.
+  - contexto do QA: o painel do agente tem "Contexto para o agente" (geral e por CT), salvo no navegador, enviado como ORIENTACOES DO QA (ate 8.000 caracteres) com prioridade sobre dados gerados.
+  - formularios: a acao `fill_form` preenche varios campos (texto, selecao, marcacao) numa unica acao e rodada do modelo; campos secretos, desabilitados ou inexistentes sao ignorados e o historico mostra o que foi digitado e o que falhou.
+  - orientacao na pagina: a observacao traz a `area` de cada elemento (menu, cabecalho, conteudo ou dialogo), os titulos da tela, o caminho percorrido (ultimas paginas, que nao zera a cada veredito), `expandido` e `(atual)` nos itens de menu; com um dialogo/modal aberto a lista traz so os elementos dele.
+  - efeito das acoes: depois de cada acao a extensao compara a pagina (URL, titulo, dialogo, mensagens, quantidade de elementos, conteudo, rolagem) e grava no historico "Efeito: ..." ou "nenhuma mudanca visivel", para o agente nao repetir o que nao funcionou.
+  - skills: o prompt manda ler as skills antes de cada acao e segui-las (rotas, menus, campos, dados), citando o nome em `thought`. A escolha das 10 skills do passo pesa nome/descricao (3x) e o inicio do conteudo (1x) contra card, CT, URL e titulo da pagina; o conteudo enviado por passo e limitado a 60.000 caracteres (a skill que nao cabe inteira vai cortada).
+  - bateria: "Executar todos os CTs" roda os CTs restantes em sequencia, salva cada resultado no Azure e so para ao reprovar um passo (opcional), ao pedir ajuda/aprovacao ou ao atingir um limite; limites: sem limite por passo, 1000 acoes por CT, 10000 por bateria e botao Parar; se uma acao recarrega a pagina, o ciclo retoma sozinho.
+  O texto da pagina e tratado como dado nao confiavel (prompt injection). No playground a IA e simulada; com "IA real" ligada
+  o agente usa o Copilot/Gemini pelo backend local.
+- Skills do QA (Configuracoes > Integracoes de IA): orientacoes em texto (SKILL.md com `name` e `description`) que o QA cria,
+  importa ou instala a partir de exemplos (dados de teste BR, validacoes de formulario, login). As ativas vao em TODO pedido de IA da extensao (geracao e adaptacao de casos, avaliacao de cobertura, assistente do
+  runner, rascunho de bug/fix e agente de execucao), as mais relevantes ao pedido primeiro; no Copilot (modo SDK) tambem sao entregues como skills nativas do runtime, em diretorio temporario removido ao fim.
+  A importacao aceita `.md` e `.zip`: cada pasta do ZIP com `SKILL.md` vira uma skill e os arquivos de texto da pasta
+  (.md, .txt, .json, .yml, .csv...) entram no conteudo como referencias (limites: 200 KB por arquivo, 200000 caracteres por skill).
+  A biblioteca aceita ate 40 skills; a cada passo vão ao backend no maximo 10 (300000 caracteres), escolhidas por relevancia ao
+  caso de teste, ao card e a pagina (termos do nome/descricao da skill). Um repositorio inteiro de skills pode ser importado em ZIP.
+  Ficam so no navegador do QA (nao sao gravadas no backend); nao coloque senhas ou chaves nelas.
 - Console integrado (botao `>_` no cabecalho ou Alt+J): painel flutuante, arrastavel e redimensionavel, com os eventos
   capturados pela sonda: erros de console, excecoes, promises rejeitadas, avisos e requisicoes com falha. Filtros
   (Todos/Erros/Avisos/Rede, com contagem), busca, detalhe expansivel (metodo, URL, status e duracao), "Copiar" (linhas
@@ -369,6 +406,15 @@ Capacidades atuais:
   - iteracoes
   - consolidacao de informacoes
   - visoes e exportacoes (texto/html)
+5. Aba "Estimar Sprint" (so leitura, nada e gravado no Azure):
+  - escolhe a sprint e lista os cards (PBI, User Story e Bug) **sem story point** (campos StoryPoints, Effort ou Size);
+  - a IA das configuracoes sugere pontos na escala 1, 2, 3, 5, 8, 13, 21 considerando descricao, criterios de aceite,
+    detalhe tecnico (campos customizados cujo nome contem "tecnico"/"technical"), CTs ja vinculados, quantos CTs seriam
+    criados e o tempo de teste (horas);
+  - os cards ja pontuados da sprint (ate 12) entram como referencia para calibrar a escala do time;
+  - cada card mostra pontos, confianca (alta/media/baixa, baixa quando criterios vazios ou vagos), CTs estimados, horas de
+    teste e "Por que esta pontuacao" (motivo e riscos); o topo soma pontos, CTs e horas; "Copiar sugestoes" gera um texto;
+  - os cards sao analisados em lotes de 4; um lote que falha deixa so aqueles cards sem sugestao.
 
 ### 3.4 Runner no Azure (pagina lateral)
 

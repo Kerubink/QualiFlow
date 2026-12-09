@@ -2,6 +2,8 @@ import { hooks } from '../hooks.js';
 import { MODAL_HTML } from './modalMarkup.js';
 import { closeModal } from './closeModal.js';
 import { loadRunnerCards } from './runnerCards.js';
+import { setupUISkills } from './agentSkills.js';
+import { setupGenerationImages } from '../shared/generationImages.js';
 
 export function injectModal() {
     if (document.getElementById('qualiflow-modal-overlay')) return;
@@ -53,6 +55,8 @@ export function injectModal() {
     `;
     document.body.appendChild(testModalOverlay);
 
+    setupUISkills();
+    setupGenerationImages();
     document.getElementById('qualiflow-close').addEventListener('click', closeModal);
     document.getElementById('qualiflow-edit-close').addEventListener('click', (e) => hooks.closeEditModal(e));
     document.getElementById('qualiflow-edit-cancel').addEventListener('click', (e) => hooks.closeEditModal(e));

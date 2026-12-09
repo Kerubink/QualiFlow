@@ -4,6 +4,9 @@
  */
 import * as fakeAzure from './fakeAzure.js';
 import * as fakeAi from './fakeAi.js';
+import * as realAssistant from '../src/infrastructure/ai/assistant.js';
+import * as realAgent from '../src/infrastructure/ai/agent.js';
+import * as realAuthClient from '../src/infrastructure/backend/authClient.js';
 import { boardConfig } from './boardConfig.js';
 import { mockScreenshot } from './mockScreenshot.js';
 import { installPageProbe } from '../src/infrastructure/browser/pageProbe.js';
@@ -11,6 +14,8 @@ import { createMessageRouter, mergeHandlers } from '../src/entrypoints/backgroun
 import { createCardDataHandlers } from '../src/entrypoints/background/handlers/cardData.js';
 import { createAzureReportHandlers } from '../src/entrypoints/background/handlers/azureReports.js';
 import { createTestRunnerHandlers } from '../src/entrypoints/background/handlers/testRunner.js';
+import { createAssistantHandlers } from '../src/entrypoints/background/handlers/assistant.js';
+import { createAgentHandlers } from '../src/entrypoints/background/handlers/agent.js';
 import { createAiHandlers } from '../src/entrypoints/background/handlers/ai.js';
 import { createScenarioHandlers } from '../src/entrypoints/background/handlers/scenarios.js';
 import { createAuthHandlers } from '../src/entrypoints/background/handlers/auth.js';
@@ -57,6 +62,19 @@ const ai = {
     evaluateCoverageGemini: fakeAi.evaluateCoverage,
     evaluateCoverageGroq: fakeAi.evaluateCoverage,
     evaluateCoverageCopilot: fakeAi.evaluateCoverage,
+    // Com "IA real" ligada o assistente fala com o backend local (Copilot); o resto da IA segue simulado.
+    assistantChatAi: (payload, settings) => {
+        if (boardConfig().realAi) return realAssistant.assistantChatAi(payload, settings);
+        fakeAi.setAiDelay(boardConfig().aiDelayMs);
+        return fakeAi.assistantChatAi(payload);
+    },
+    // Agente de execucao: simulado por padrao; com "IA real" ligada usa o backend local (Copilot/Gemini).
+    agentStepAi: (payload, settings) => {
+        if (boardConfig().realAi) return realAgent.agentStepAi(payload, settings);
+        fakeAi.setAiDelay(boardConfig().aiDelayMs);
+        return fakeAi.agentStepAi(payload);
+    },
+    agentCapabilitiesAi: (payload, settings) => (boardConfig().realAi ? realAgent.agentCapabilitiesAi(payload, settings) : fakeAi.agentCapabilitiesAi()),
     draftFailureReportAi: (payload) => {
         fakeAi.setAiDelay(boardConfig().aiDelayMs);
         fakeAi.failures.draft = !!boardConfig().draftFails;
@@ -79,8 +97,13 @@ const deps = {
         generateScenarios: withAiConfig(fakeAi.generateScenarios),
         adaptScenarios: withAiConfig(fakeAi.adaptScenarios)
     },
-    authClient: {},
-    openTab: async () => ({}),
+    authClient: realAuthClient,
+    // Login OAuth real: tenta abrir a aba; a pagina do board tambem mostra o link (o navegador pode bloquear o popup).
+    openTab: async (url) => {
+        document.dispatchEvent(new CustomEvent('qf-dev:login-url', { detail: url }));
+        window.open(url, '_blank');
+        return {};
+    },
     captureActiveTab: async () => ({ dataUrl: mockScreenshot() }),
     emulateViewport: async () => ({ ok: true }),
     injectPageProbe: async () => installPageProbe(),
@@ -94,6 +117,8 @@ const router = createMessageRouter(mergeHandlers(
     createCardDataHandlers(deps),
     createAzureReportHandlers(deps, supportMonitor),
     createTestRunnerHandlers(deps),
+    createAssistantHandlers(deps),
+    createAgentHandlers(deps),
     createAiHandlers(deps),
     createScenarioHandlers(deps),
     createAuthHandlers(deps)

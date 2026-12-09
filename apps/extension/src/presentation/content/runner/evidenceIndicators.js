@@ -1,12 +1,14 @@
 import { S } from './state.js';
 import { openEvidencePanel } from './evidencePanel.js';
+import { openEvidenceViewerByKey } from './evidenceViewer.js';
+
+export function evidenceKeyFor(tcId, stepIdx) {
+    return stepIdx !== null && stepIdx !== undefined ? `${tcId}_step_${stepIdx}` : String(tcId);
+}
 
 export function getEvidenceListFor(tcId, stepIdx) {
     if (!S.runnerState?.evidences) return [];
-    const key = stepIdx !== null && stepIdx !== undefined
-        ? `${tcId}_step_${stepIdx}`
-        : String(tcId);
-    return S.runnerState.evidences[key] || [];
+    return S.runnerState.evidences[evidenceKeyFor(tcId, stepIdx)] || [];
 }
 
 function summarizeEvidence(list) {
@@ -41,7 +43,7 @@ export function buildEvidenceButtonHtml(list, opts = {}) {
     </button>`;
 }
 
-export function buildEvidenceStripHtml(list, scopeLabel) {
+export function buildEvidenceStripHtml(list, scopeLabel, key = '') {
     if (!list || list.length === 0) return '';
     const sum = summarizeEvidence(list);
     const chips = list.map((ev, i) => {
@@ -49,12 +51,16 @@ export function buildEvidenceStripHtml(list, scopeLabel) {
         const st = ev.status === 'uploaded' ? 'Enviado' : ev.status === 'error' ? 'Erro' : 'Enviando';
         const stateClass = ev.status === 'uploaded' ? 'is-uploaded' : ev.status === 'error' ? 'is-error' : 'is-pending';
         const safeTitle = String(ev.name || '').replace(/"/g, '&quot;');
-        return `<span title="${safeTitle}" class="qualiflow-run-ev-chip ${stateClass}">
+        const thumb = ev.dataUrl && ev.type !== 'video/webm'
+            ? `<img class="qualiflow-run-ev-thumb" src="${ev.dataUrl}" alt="">`
+            : '';
+        return `<button type="button" title="Ver ${safeTitle}" data-ev-key="${key}" data-ev-idx="${i}" class="qualiflow-run-ev-chip ${stateClass}">
+            ${thumb}
             <span class="qualiflow-run-ev-chip-kind">${icon}</span>
             <span class="qualiflow-run-ev-chip-state">${st}</span>
             <span class="qualiflow-run-ev-chip-name">${shortEvidenceName(ev.name)}</span>
             <span class="qualiflow-run-ev-chip-idx">#${i + 1}</span>
-        </span>`;
+        </button>`;
     }).join('');
     return `
       <div class="qualiflow-run-ev-strip">
@@ -89,7 +95,7 @@ export function refreshEvidenceIndicators(tc) {
     }
 
     const ctStrip = document.getElementById('qualiflow-ct-evidence-strip');
-    if (ctStrip) ctStrip.innerHTML = buildEvidenceStripHtml(ctList, 'CT');
+    if (ctStrip) ctStrip.innerHTML = buildEvidenceStripHtml(ctList, 'CT', evidenceKeyFor(tc.id, null));
 
     (tc.steps || []).forEach((s, idx) => {
         const list = getEvidenceListFor(tc.id, idx);
@@ -110,6 +116,13 @@ export function refreshEvidenceIndicators(tc) {
             });
         }
         const strip = document.querySelector(`.step-evidence-strip[data-idx="${idx}"]`);
-        if (strip) strip.innerHTML = buildEvidenceStripHtml(list, `Passo ${s.order}`);
+        if (strip) strip.innerHTML = buildEvidenceStripHtml(list, `Passo ${s.order}`, evidenceKeyFor(tc.id, idx));
     });
 }
+
+// Um unico listener (delegado): clicar numa miniatura/anexo abre o visualizador em tela cheia.
+document.addEventListener('click', (e) => {
+    const chip = e.target.closest?.('.qualiflow-run-ev-chip[data-ev-key]');
+    if (!chip) return;
+    openEvidenceViewerByKey(chip.dataset.evKey, Number(chip.dataset.evIdx) || 0);
+});

@@ -137,6 +137,47 @@ bind('#o-save', 'saveFails', 'check'); bind('#o-bug', 'bugFails', 'check'); bind
 bind('#o-draft', 'draftFails', 'check'); bind('#o-gen', 'generateFails', 'check');
 void DEFAULT_BOARD_CONFIG;
 
+// --- IA real (Copilot via backend local, pelo proxy /backend do servidor do playground)
+const BACKEND_PROXY = `${location.origin}/backend`;
+const setStatus = (text) => { $('#copilot-status').textContent = text; };
+const readSettings = (keys) => new Promise((resolve) => chrome.storage.local.get(keys, resolve));
+async function refreshCopilotStatus() {
+    const { copilotSessionToken, selectedAi } = await readSettings(['copilotSessionToken', 'selectedAi']);
+    const real = boardConfig().realAi;
+    setStatus(copilotSessionToken ? `Conectado ao GitHub${real && selectedAi === 'copilot' ? ' · assistente com IA real' : ''}` : 'Não conectado');
+}
+$('#o-real').checked = !!cfg.realAi;
+$('#o-real').addEventListener('change', async (e) => {
+    setBoardConfig({ realAi: e.target.checked });
+    await new Promise((resolve) => chrome.storage.local.set(
+        e.target.checked ? { selectedAi: 'copilot', copilotBackendUrl: BACKEND_PROXY } : { selectedAi: 'gemini' }, resolve));
+    refreshCopilotStatus();
+});
+document.addEventListener('qf-dev:login-url', (e) => {
+    const box = $('#copilot-link');
+    box.hidden = false;
+    box.textContent = '';
+    const a = document.createElement('a');
+    a.href = e.detail; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Abrir login do GitHub (se a aba não abriu)';
+    box.appendChild(a);
+});
+$('#copilot-login').addEventListener('click', () => {
+    setStatus('Iniciando login…');
+    chrome.runtime.sendMessage({ action: 'COPILOT_AUTH_START', backendUrl: BACKEND_PROXY }, (start) => {
+        if (!start?.success) { setStatus(`Falha ao iniciar: ${start?.error || 'sem resposta'}`); return; }
+        setStatus('Aguardando você autorizar no GitHub…');
+        const deadline = Date.now() + 3 * 60 * 1000;
+        const poll = () => chrome.runtime.sendMessage({ action: 'COPILOT_AUTH_POLL', backendUrl: BACKEND_PROXY, pollPath: start.pollPath }, (r) => {
+            if (r?.success && r.status === 'completed') { $('#copilot-link').hidden = true; refreshCopilotStatus(); return; }
+            if (!r?.success) { setStatus(`Falha no login: ${r?.error || 'sem resposta'}`); return; }
+            if (Date.now() > deadline) { setStatus('Tempo esgotado. Clique em Entrar de novo.'); return; }
+            setTimeout(poll, 2000);
+        });
+        poll();
+    });
+});
+refreshCopilotStatus();
+
 $('#reset-board').addEventListener('click', () => {
     if (!confirm('Voltar o board, as configurações e o estado do runner ao início?')) return;
     fb.resetBoard();

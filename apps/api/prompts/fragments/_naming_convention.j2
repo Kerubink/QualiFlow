@@ -8,5 +8,8 @@ Prefixos disponiveis (Frontend): UI, FUNC, UX, ACC, INT.
 Prefixos disponiveis (Backend): SCHEMA, FUNC, SEG, PERF, INT.
 {% endif %}
 
+Prefixos de tipo de execucao (qualquer trilha): REG (regressao), SMOKE, VALID, E2E. Use REG quando o caso for de regressao
+ou quando o QA pedir esse prefixo no foco; nesse caso ele substitui os demais (nunca "FUNC - REG").
+
 O titulo DEVE comecar SEMPRE com UM prefixo escolhido da lista acima, seguido de " - ", SEM colchetes.
 Exemplo valido: "FUNC - Login - Rejeita senha invalida". Nunca escreva o texto literal "PREFIXO", nunca use colchetes e nunca use dois prefixos.
