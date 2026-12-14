@@ -10,6 +10,8 @@ import threading
 import time
 
 from ...shared.log import log
+from ..domain import deploy_validation as deploy
+from ..domain import run_plan
 from ..domain.criteria import parse_acceptance_criteria
 from ..domain.deduplication import remove_duplicate_scenarios
 from ..domain.errors import classify_ai_error
@@ -379,6 +381,53 @@ class GenerationService:
         estimates = normalize_estimates(self._prompts.validate_sprint_estimate(parsed), prepared)
         log("estimativa", "sugestao concluida", sugeridos=len(estimates))
         return estimates
+
+    def plan_run_order(self, selected_ai, ai_settings, work_item, cases, notes=None, github_token=None):
+        """Ordem produtiva dos CTs do runner, agrupados por modulo/tela. ValueError se a entrada for invalida."""
+        prepared = run_plan.prepare_cases(cases)
+        log("runner", "plano de execucao iniciado", ia=selected_ai, cts=len(prepared))
+        prompt = self._prompts.build_run_plan_prompt(
+            run_plan.prepare_work_item(work_item), prepared, str(notes or "").strip()[:2000])
+        parsed = self._ai.json_prompt(selected_ai, ai_settings, prompt, 0.2, github_token)
+        plan = run_plan.normalize_plan(self._prompts.validate_run_plan(parsed), prepared)
+        log("runner", "plano de execucao concluido", grupos=len(plan["groups"]))
+        return plan
+
+    def plan_deploy_validation(self, selected_ai, ai_settings, environment, cards, notes, github_token=None):
+        """Plano de validacao de deploy (verificacoes por card + smoke) para o ambiente. ValueError se a entrada for invalida."""
+        env = deploy.normalize_environment(environment)
+        prepared = deploy.prepare_cards(cards)
+        log("deploy", "plano iniciado", ia=selected_ai, ambiente=env, cards=len(prepared))
+        prompt = self._prompts.build_deploy_plan_prompt(env, prepared, str(notes or "").strip()[:2000])
+        parsed = self._ai.json_prompt(selected_ai, ai_settings, prompt, 0.3, github_token)
+        plan = deploy.normalize_plan(self._prompts.validate_deploy_plan(parsed), prepared)
+        log("deploy", "plano concluido", verificacoes=len(plan["checks"]))
+        return plan
+
+    def report_deploy_validation(self, selected_ai, ai_settings, session, qa_verdict=None, github_token=None):
+        """Relatorio final da validacao; o veredito da IA nunca e mais brando que o sugerido pelas regras."""
+        prepared = deploy.prepare_session(session)
+        if not prepared["checks"]:
+            raise ValueError("A validacao nao tem verificacoes para relatar.")
+        suggested, reasons = deploy.suggest_verdict(prepared["checks"])
+        verdict = qa_verdict if qa_verdict in deploy.VERDICTS else ""
+        log("deploy", "relatorio iniciado", ia=selected_ai, sugerido=suggested)
+        prompt = self._prompts.build_deploy_report_prompt(
+            prepared, deploy.summarize(prepared["checks"]), suggested, reasons, verdict)
+        parsed = self._ai.json_prompt(selected_ai, ai_settings, prompt, 0.2, github_token)
+        report = deploy.normalize_report(self._prompts.validate_deploy_report(parsed), prepared["checks"])
+        log("deploy", "relatorio concluido", veredito=report["verdict"])
+        return report
+
+    def deploy_assistant_reply(self, selected_ai, ai_settings, context, messages, github_token=None):
+        """Resposta do assistente na validacao de deploy (texto livre). O contexto vem sempre do cliente."""
+        prepared = deploy.prepare_messages(messages)
+        log("deploy", "assistente iniciado", ia=selected_ai, mensagens=len(prepared))
+        prompt = self._prompts.build_deploy_assistant_prompt(deploy.prepare_chat_context(context), prepared)
+        reply = str(self._ai.text_prompt(selected_ai, ai_settings, prompt, 0.4, github_token) or "").strip()
+        if not reply:
+            raise RuntimeError("O assistente devolveu uma resposta vazia.")
+        return reply
 
     def assistant_reply(self, selected_ai, ai_settings, context, messages, github_token=None):
         """Resposta do assistente de QA do runner (texto livre) para a ultima mensagem do QA.

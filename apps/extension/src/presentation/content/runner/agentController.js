@@ -18,6 +18,7 @@ import { addAndUploadEvidence, buildEvidenceFileName, getEvidenceKey } from './e
 import { executeAction, elementInfo, observe, sleep, snapshotPage } from './agentDom.js';
 import { describeEffect, pushTrail } from '../../../domain/pageEffect.js';
 import { persistRunNow } from './runStore.js';
+import { describePlanEntry, planForCase } from '../../../domain/runPlan.js';
 import { showToast } from './toast.js';
 import {
     assessAction, buildHistoryEntry, checkLimits, describeAction, isRepeating, isValidStep, trimHistory
@@ -39,6 +40,7 @@ export const agent = {
     actionsInRun: 0,
     actionsInSuite: 0,
     humanNotes: '',
+    pinnedSkills: [], // skills pedidas pelo agente (load_skill): ficam carregadas ate o fim do CT
     pending: null, // { step, element, reason, kind: 'action'|'human'|'verdict' }
     capabilities: null,
     // Contexto escrito pelo QA antes de rodar: geral (todos os CTs) e por CT. Fica salvo no navegador.
@@ -135,7 +137,7 @@ export function loadCapabilities() {
 function askBackend(context, observation) {
     return new Promise((resolve, reject) => {
         sendRuntimeMessage({
-            action: RuntimeActions.AGENT_STEP, context, observation, history: trimHistory(agent.history)
+            action: RuntimeActions.AGENT_STEP, context, observation, history: trimHistory(agent.history), pinnedSkills: agent.pinnedSkills
         }, (r) => {
             if (!r || r.error || !r.step) reject(new Error(r?.error || 'sem resposta do agente'));
             else resolve(r.step);
@@ -153,7 +155,7 @@ function saveResume(scope, { flush = true, pendingEntry = null } = {}) {
             at: Date.now(), scope, workItemId: S.activeSession?.workItemId,
             history: trimHistory(pendingEntry ? [...agent.history, pendingEntry] : agent.history), trail: agent.trail,
             log: agent.log.slice(-RESUME_LOG_ENTRIES),
-            actionsInRun: agent.actionsInRun, actionsInSuite: agent.actionsInSuite, humanNotes: agent.humanNotes, config: agent.config
+            actionsInRun: agent.actionsInRun, actionsInSuite: agent.actionsInSuite, humanNotes: agent.humanNotes, pinnedSkills: agent.pinnedSkills, config: agent.config
         }
     });
 }
@@ -225,8 +227,12 @@ async function completeCtAndAdvance(tc) {
     addLog('info', `CT #${tc.id} salvo no Azure: ${outcome === 'Passed' ? 'aprovado' : outcome === 'Failed' ? 'reprovado' : outcome}.`);
     agent.history = [];
     agent.actionsInRun = 0;
+    agent.pinnedSkills = []; // cada CT recarrega so o que precisa
     const next = S.runnerState.testCases[S.runnerState.currentTcIndex];
-    if (next) addLog('info', `Próximo: CT #${next.id} (${S.runnerState.currentTcIndex + 1} de ${S.runnerState.testCases.length}).`);
+    if (next) {
+        const where = describePlanEntry(S.runnerState.plan, next.id, S.runnerState.testCases);
+        addLog('info', `Próximo: CT #${next.id} (${S.runnerState.currentTcIndex + 1} de ${S.runnerState.testCases.length})${where ? ` — ${where}` : ''}.`);
+    }
     await sleep(SETTLE_MS);
     return true;
 }
@@ -274,7 +280,10 @@ async function runLoop(scope) {
         let step;
         try {
             await new Promise((resolve) => ensureCriteria(resolve));
-            step = await askBackend({ ...collectContext(), humanNotes: notesFor(target.tc.id) }, observation);
+            step = await askBackend({
+                ...collectContext(), humanNotes: notesFor(target.tc.id),
+                plan: planForCase(S.runnerState.plan, target.tc.id, S.runnerState.testCases)
+            }, observation);
         } catch (error) {
             finish('error', `Erro ao consultar o agente: ${error.message}`);
             return;
@@ -291,6 +300,14 @@ async function runLoop(scope) {
         if (step.action === 'done') {
             if (scope !== 'suite') { finish('finished', 'O agente concluiu o caso de teste.'); return; }
             agent.history.push(buildHistoryEntry(step, 'ainda há passos sem resultado; dê o veredito de cada um antes de concluir.'));
+            continue;
+        }
+
+        if (step.action === 'load_skill') {
+            const already = agent.pinnedSkills.includes(step.value);
+            if (!already) agent.pinnedSkills = [...agent.pinnedSkills, step.value];
+            addLog('info', already ? `Skill ${step.value} já estava carregada.` : `Skill carregada: ${step.value}.`);
+            agent.history.push(buildHistoryEntry(step, already ? 'skill ja carregada acima: use-a' : 'skill carregada: o conteudo dela esta nas SKILLS DO QA a partir de agora'));
             continue;
         }
 
@@ -375,7 +392,7 @@ export function startAgent(scope = 'step', { resumed = false } = {}) {
     running = true;
     runScope = scope;
     stopRequested = false;
-    if (!resumed) { agent.history = []; agent.actionsInRun = 0; agent.actionsInSuite = 0; agent.humanNotes = agent.humanNotes || ''; }
+    if (!resumed) { agent.history = []; agent.actionsInRun = 0; agent.actionsInSuite = 0; agent.humanNotes = agent.humanNotes || ''; agent.pinnedSkills = []; }
     addLog('info', resumed ? 'Retomando após a navegação da página.' : `Agente iniciado (${{ suite: 'bateria de testes', ct: 'caso de teste' }[scope] || 'passo atual'}).`);
     runLoop(scope).catch((error) => finish('error', `Falha inesperada: ${error.message}`));
 }
@@ -392,7 +409,7 @@ export function initAgentResume() {
         for (let i = 0; i < 30 && !S.runnerState?.runId; i++) await sleep(100);
         if (!S.runnerState?.runId || String(S.activeSession?.workItemId) !== String(saved.workItemId)) { clearResume(); return; }
         Object.assign(agent.config, saved.config || {});
-        Object.assign(agent, { log: Array.isArray(saved.log) ? saved.log : agent.log, trail: saved.trail || [], history: saved.history || [], actionsInRun: saved.actionsInRun || 0, actionsInSuite: saved.actionsInSuite || 0, humanNotes: saved.humanNotes || '' });
+        Object.assign(agent, { log: Array.isArray(saved.log) ? saved.log : agent.log, trail: saved.trail || [], history: saved.history || [], actionsInRun: saved.actionsInRun || 0, actionsInSuite: saved.actionsInSuite || 0, humanNotes: saved.humanNotes || '', pinnedSkills: Array.isArray(saved.pinnedSkills) ? saved.pinnedSkills : [] });
         document.getElementById('qualiflow-runner-agent')?.click();
         await sleep(400);
         startAgent(saved.scope || 'step', { resumed: true });

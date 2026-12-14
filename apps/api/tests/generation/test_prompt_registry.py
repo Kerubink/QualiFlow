@@ -13,8 +13,10 @@ from src.generation.infrastructure.prompts import PromptCatalog
 prompts = PromptCatalog()
 
 SCHEMA_NAMES = [
+    "run_plan.schema.json",
     "qa_test_case.schema.json", "qa_test_debug.schema.json", "resumo_executivo.schema.json", "failure_report.schema.json",
-    "agent_action.schema.json", "image_analysis.schema.json", "sprint_estimate.schema.json"
+    "agent_action.schema.json", "image_analysis.schema.json", "sprint_estimate.schema.json",
+    "deploy_plan.schema.json", "deploy_report.schema.json"
 ]
 
 

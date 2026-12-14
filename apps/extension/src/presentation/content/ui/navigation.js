@@ -9,6 +9,7 @@ import { showStatus, hideStatus } from './status.js';
 import { injectModal } from './modal.js';
 import { loadSettingsToUI } from './settings.js';
 import { loadRunnerCards } from './runnerCards.js';
+import { renderDeployStart } from './deployStart.js';
 import { preloadBoardTags } from '../scenarios/editModal.js';
 import { RuntimeActions } from '../../../contracts/runtimeActions.js';
 
@@ -25,7 +26,7 @@ function showSection(id) {
 let railBound = false;
 
 function syncRail(page) {
-    const active = page === 'dashboard' || page === 'runner' || page === 'settings' ? page : 'generator';
+    const active = page === 'dashboard' || page === 'runner' || page === 'deploy' || page === 'settings' ? page : 'generator';
     document.querySelectorAll('#qualiflow-modal [data-qf-nav]').forEach((btn) => {
         const isActive = btn.dataset.qfNav === active;
         btn.classList.toggle('is-active', isActive);
@@ -58,8 +59,11 @@ export function openModal(page = 'generator') {
     const pageGeneratorEl = safeGetElement('qualiflow-page-generator');
     const pageRunnerEl = safeGetElement('qualiflow-page-runner');
     const pageSettingsEl = safeGetElement('qualiflow-page-settings');
+    const pageDeployEl = safeGetElement('qualiflow-page-deploy');
     const overlay = safeGetElement('qualiflow-modal-overlay');
     const modalHeader = safeGetElement('qualiflow-modal')?.querySelector('h2');
+
+    if (pageDeployEl) pageDeployEl.classList.toggle('qualiflow-hidden', page !== 'deploy');
 
     if (page === 'dashboard' || page === 'generator') {
         if (pageGeneratorEl) pageGeneratorEl.classList.remove('qualiflow-hidden');
@@ -70,6 +74,11 @@ export function openModal(page = 'generator') {
         } else {
             if (modalHeader) modalHeader.innerHTML = `<svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg> QualiFlow - Gerador de Casos de Teste`;
         }
+    } else if (page === 'deploy') {
+        if (pageGeneratorEl) pageGeneratorEl.classList.add('qualiflow-hidden');
+        if (pageRunnerEl) pageRunnerEl.classList.add('qualiflow-hidden');
+        if (pageSettingsEl) pageSettingsEl.classList.add('qualiflow-hidden');
+        if (modalHeader) modalHeader.textContent = 'QualiFlow - Validação de Deploy';
     } else if (page === 'runner') {
         if (pageGeneratorEl) pageGeneratorEl.classList.add('qualiflow-hidden');
         if (pageRunnerEl) pageRunnerEl.classList.remove('qualiflow-hidden');
@@ -91,6 +100,11 @@ export function openModal(page = 'generator') {
     }
 
     if (page === 'settings') return;
+
+    if (page === 'deploy') {
+        renderDeployStart();
+        return;
+    }
 
     if (page === 'runner') {
         loadRunnerCards('');

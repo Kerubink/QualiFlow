@@ -1,0 +1,36 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Plano de execucao do runner",
+  "description": "Formato retornado pelo prompt run_plan.j2: ordem produtiva dos casos de teste, agrupados por modulo/tela. Usado para ilustrar o prompt (via 'examples') e validar a resposta do modelo.",
+  "type": "object",
+  "required": ["summary", "strategy", "order"],
+  "properties": {
+    "summary": { "type": "string" },
+    "strategy": { "type": "array", "items": { "type": "string" } },
+    "order": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "group", "reason"],
+        "properties": {
+          "id": { "type": ["string", "integer"] },
+          "group": { "type": "string", "minLength": 1 },
+          "route": { "type": ["string", "null"] },
+          "reason": { "type": "string" },
+          "risk": { "type": ["string", "null"], "enum": ["none", "destructive", "sensitive", null] },
+          "reset_state": { "type": ["boolean", "null"] }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "summary": "string (como a bateria foi organizada, em 1 frase)",
+      "strategy": ["string (dica curta de como conduzir a bateria)"],
+      "order": [
+        { "id": "string (id do CT exatamente como informado)", "group": "string (modulo ou tela, sempre com o mesmo nome)", "route": "string ou null (rota/menu so se constar nos CTs, card ou skills)", "reason": "string (por que esta nessa posicao)", "risk": "none", "reset_state": false }
+      ]
+    }
+  ]
+}

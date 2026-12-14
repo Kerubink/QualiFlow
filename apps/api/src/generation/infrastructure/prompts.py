@@ -6,7 +6,7 @@ que "gerar casos de teste" e "avaliar cobertura" significam, independente do pro
 """
 import json
 
-from ..domain import estimation
+from ..domain import deploy_validation, estimation
 from ..domain.cards import detect_track_from_tags
 from ..domain.criteria import strip_html
 from ..domain.rtm import summarize_tests_for_rtm
@@ -50,15 +50,62 @@ class PromptCatalog:
         prompt_registry.validate_against_schema("sprint_estimate.schema.json", parsed_response)
         return parsed_response
 
+    def build_run_plan_prompt(self, work_item, cases, notes):
+        return prompt_registry.render(
+            "system/run_plan.j2",
+            work_item=work_item,
+            cases=cases,
+            notes=notes,
+            expected_json_structure=prompt_registry.schema_example("run_plan.schema.json"),
+        )
+
+    def validate_run_plan(self, parsed_response):
+        prompt_registry.validate_against_schema("run_plan.schema.json", parsed_response)
+        return parsed_response
+
+    def build_deploy_plan_prompt(self, environment, cards, notes):
+        return prompt_registry.render(
+            "system/deploy_plan.j2",
+            environment=environment,
+            cards=cards,
+            notes=notes,
+            max_steps=deploy_validation.MAX_STEPS,
+            max_checks=deploy_validation.MAX_CHECKS,
+            expected_json_structure=prompt_registry.schema_example("deploy_plan.schema.json"),
+        )
+
+    def validate_deploy_plan(self, parsed_response):
+        prompt_registry.validate_against_schema("deploy_plan.schema.json", parsed_response)
+        return parsed_response
+
+    def build_deploy_report_prompt(self, session, counts, suggested, reasons, qa_verdict):
+        return prompt_registry.render(
+            "system/deploy_report.j2",
+            session=session,
+            counts=counts,
+            suggested=suggested,
+            reasons=reasons,
+            qa_verdict=qa_verdict,
+            expected_json_structure=prompt_registry.schema_example("deploy_report.schema.json"),
+        )
+
+    def validate_deploy_report(self, parsed_response):
+        prompt_registry.validate_against_schema("deploy_report.schema.json", parsed_response)
+        return parsed_response
+
+    def build_deploy_assistant_prompt(self, context, messages):
+        return prompt_registry.render("system/deploy_assistant.j2", messages=messages, **context)
+
     def build_runner_assistant_prompt(self, context, messages):
         return prompt_registry.render("system/runner_assistant.j2", messages=messages, **context)
 
-    def build_agent_step_prompt(self, context, observation, history, skills, has_image):
+    def build_agent_step_prompt(self, context, observation, history, skills, has_image, skill_index=None):
         return prompt_registry.render(
             "system/agent_step.j2",
             observation=observation,
             history=history,
             skills=skills,
+            skill_index=skill_index or [],
             has_image=has_image,
             expected_json_structure=prompt_registry.schema_example("agent_action.schema.json"),
             **context,

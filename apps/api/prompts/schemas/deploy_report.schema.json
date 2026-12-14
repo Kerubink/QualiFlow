@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Relatorio final da validacao de deploy",
+  "description": "Formato retornado pelo prompt deploy_report.j2: veredito, resumo executivo, achados, riscos e recomendacoes. Usado para ilustrar o prompt (via 'examples') e validar a resposta.",
+  "type": "object",
+  "required": ["verdict", "executive_summary", "findings", "risks", "recommendations", "rollback_advice"],
+  "properties": {
+    "verdict": { "type": "string", "enum": ["approved", "approved_with_caveats", "rejected", "inconclusive"] },
+    "executive_summary": { "type": "string", "minLength": 1 },
+    "findings": { "type": "array", "items": { "type": "string" } },
+    "risks": { "type": "array", "items": { "type": "string" } },
+    "recommendations": { "type": "array", "items": { "type": "string" } },
+    "rollback_advice": { "type": "string" }
+  },
+  "examples": [
+    {
+      "verdict": "approved_with_caveats",
+      "executive_summary": "string (resultado da validacao em 3 a 5 frases: o que foi validado, o que passou, o que falhou e a conclusao)",
+      "findings": ["string (achado concreto: item, o que aconteceu, impacto, bug vinculado se houver)"],
+      "risks": ["string (risco residual de liberar neste estado)"],
+      "recommendations": ["string (acao objetiva: corrigir X antes de liberar, revalidar Y apos o hotfix)"],
+      "rollback_advice": "string (vazio se nao ha motivo; senao, quando e por que considerar rollback)"
+    }
+  ]
+}

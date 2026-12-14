@@ -92,6 +92,8 @@
 /* Variante do FAB do runner isolado (sem gen/dash): o botao fica logo acima do principal */
 #qualiflow-fab-container.qualiflow-fab-runner-only:hover #qualiflow-fab-run,
 #qualiflow-fab-container.qualiflow-fab-runner-only:focus-within #qualiflow-fab-run { translate: 0 -60px; }
+#qualiflow-fab-container.qualiflow-fab-runner-only:hover #qualiflow-fab-deploy,
+#qualiflow-fab-container.qualiflow-fab-runner-only:focus-within #qualiflow-fab-deploy { translate: 0 -110px; }
 .qualiflow-fab-sub.is-disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* ---------- Drawer principal ---------- */

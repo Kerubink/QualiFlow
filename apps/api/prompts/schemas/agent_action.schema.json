@@ -8,7 +8,7 @@
     "thought": { "type": "string" },
     "action": {
       "type": "string",
-      "enum": ["click", "type", "select", "check", "press", "scroll", "wait", "navigate", "fill_form", "ask_human", "verdict", "done"]
+      "enum": ["click", "type", "select", "check", "press", "scroll", "wait", "navigate", "fill_form", "load_skill", "ask_human", "verdict", "done"]
     },
     "target": { "type": ["integer", "null"] },
     "text": { "type": ["string", "null"] },

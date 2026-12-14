@@ -249,7 +249,9 @@ Recursos do runner (execucao de testes):
   - orientacao na pagina: a observacao traz a `area` de cada elemento (menu, cabecalho, conteudo ou dialogo), os titulos da tela, o caminho percorrido (ultimas paginas, que nao zera a cada veredito), `expandido` e `(atual)` nos itens de menu; com um dialogo/modal aberto a lista traz so os elementos dele.
   - efeito das acoes: depois de cada acao a extensao compara a pagina (URL, titulo, dialogo, mensagens, quantidade de elementos, conteudo, rolagem) e grava no historico "Efeito: ..." ou "nenhuma mudanca visivel", para o agente nao repetir o que nao funcionou.
   - skills: o prompt manda ler as skills antes de cada acao e segui-las (rotas, menus, campos, dados), citando o nome em `thought`. A escolha das 10 skills do passo pesa nome/descricao (3x) e o inicio do conteudo (1x) contra card, CT, URL e titulo da pagina; o conteudo enviado por passo e limitado a 60.000 caracteres (a skill que nao cabe inteira vai cortada).
-  - bateria: "Executar todos os CTs" roda os CTs restantes em sequencia, salva cada resultado no Azure e so para ao reprovar um passo (opcional), ao pedir ajuda/aprovacao ou ao atingir um limite; limites: sem limite por passo, 1000 acoes por CT, 10000 por bateria e botao Parar; se uma acao recarrega a pagina, o ciclo retoma sozinho.
+  - plano da bateria: na lista de CTs, "Organizar com IA" agrupa os CTs por modulo/tela e sugere a ordem (acesso, cadastro, consulta, edicao e, por ultimo, o que apaga), com a rota da tela (so se constar nos CTs, no card ou nas skills), o motivo, risco (apaga/sensivel) e "estado limpo". O QA ve os grupos, pode voltar a ordem original e a execucao segue a ordem escolhida (os CTs nao marcados continuam de fora). O plano e salvo com a execucao e o agente o recebe a cada passo (grupo, rota, grupo do CT anterior e do proximo): nao navega a toa quando o CT anterior era da mesma tela e volta ao estado limpo quando o plano manda.
+  - skills sob demanda: alem das ate 10 skills mais relevantes enviadas por inteiro, o agente recebe um indice (nome e quando usar) das demais skills ativas e pode pedir uma pela acao `load_skill`; ela passa a ser enviada por inteiro, antes das outras, ate o fim do CT.
+  - bateria: "Executar todos os CTs" roda os CTs restantes em sequencia, salva cada resultado no Azure e so para ao reprovar um passo (opcional), ao pedir ajuda/aprovacao ou ao atingir um limite; limites: sem limite por passo, 1000 acoes por CT, 10000 por bateria e botao Parar; se uma acao recarrega a pagina, o ciclo retoma sozinho. A retomada vale 10 min desde a ultima atividade (renovada a cada mudanca de estado do agente), restaura log, historico e caminho percorrido e registra a acao em curso no historico ("executada, mas a pagina recarregou: NAO repita"). Se a pagina recarregar durante uma espera por aprovacao ou ajuda, o agente reobserva e decide de novo.
   O texto da pagina e tratado como dado nao confiavel (prompt injection). No playground a IA e simulada; com "IA real" ligada
   o agente usa o Copilot/Gemini pelo backend local.
 - Skills do QA (Configuracoes > Integracoes de IA): orientacoes em texto (SKILL.md com `name` e `description`) que o QA cria,
@@ -295,6 +297,28 @@ Recursos do runner (execucao de testes):
   salvar e navegacao entre CTs). O sistema testado fica coberto por uma camada com o botao "Retomar teste" e os icones de
   autopreenchimento ficam suspensos. Nao e possivel pausar durante uma gravacao de tela. A camada bloqueia mouse/toque, mas
   nao impede navegar por Tab na pagina.
+- Validacao de deploy: usa a mesma janela flutuante do runner (cabecalho, minimizar em bolinha, ancorar, console e ferramentas de
+  UI), em modo "Validacao de Deploy", e os mesmos projetos alvo do runner (Configuracoes > Test Runner (URLs)). Inicio: no Azure,
+  botao "Deploy" da lateral do modal; o QA cola a lista de cards, escolhe o ambiente (ou "detectar pelo endereco"), a versao e o
+  projeto alvo, e a pagina do sistema abre com a janela ja montando o plano. Tambem da para iniciar direto na pagina alvo, pelo
+  botao "Validacao de deploy" do FAB (mesmo formulario). Fluxo: (1) o QA escolhe o ambiente (DEV, HML ou PRD; sugerido pelo endereco), informa versao opcional e cola a lista de cards em
+  texto (um por linha: numero, `#numero`, link do board ou so o titulo; uma linha so com numeros vira varios cards; ate 25);
+  cards com id sao lidos do Azure (titulo, descricao, criterios) e os demais entram so com o texto. (2) A IA monta o plano
+  (`POST /api/deploy/plan`): pre-requisitos, riscos e verificacoes por card e gerais (smoke, regressao, negativo, visual etc.) com
+  prioridade; em PRD o plano e de sanidade e somente leitura. (3) O QA percorre CARD A CARD na pagina alvo: uma fita no topo mostra
+  cada card (aprovado, com achados, bloqueado, em andamento, pendente) e o card atual traz titulo, criterios e "O que conferir".
+  Em cada verificacao ele marca aprovado, reprovado, bloqueado ou nao aplicavel, anota, captura a tela (sem a janela do QualiFlow) ou
+  anexa imagem e pergunta a IA. "Registrar achado" adiciona algo encontrado fora do plano (ja reprovado, com anotacao, evidencia e
+  bug). "Aprovar card e avancar" aprova o que ainda esta pendente (falhas e bloqueios nao mudam) e segue para o proximo; Anterior,
+  Proximo e a fita permitem voltar. O botao de assistente do cabecalho abre o chat da validacao (`POST /api/deploy/assistant`) sobre o
+  item em foco: isso e bug? qual a severidade? bloqueia o deploy? (4) "Criar bug" abre o Bug no Azure (vinculado ao card, com passos,
+  esperado/encontrado, ambiente, console e evidencias) e marca o item como reprovado. (5) "Finalizar" mostra o veredito: sugerido por
+  regra (nada executado = inconclusivo; falha ou bloqueio em item critico/alto = reprovado; qualquer outra falha, bloqueio ou item
+  pendente = aprovado com ressalvas; tudo aprovado = aprovado), que o QA pode sobrescrever, e gera o relatorio com a IA
+  (`POST /api/deploy/report`: resumo executivo, achados, riscos, recomendacoes e orientacao de rollback; a IA nunca e mais branda que
+  a regra). O relatorio sai em Markdown (copiar) ou HTML autocontido com as evidencias (baixar). A sessao fica salva em
+  `deployValidationSession` (7 dias; so uma por vez) e sobrevive a recarregar a pagina; se passar de ~7 MB, as imagens sao descartadas
+  e os nomes ficam. Nada e gravado no board alem dos bugs criados pelo QA.
 - Janela minimizada (bolinha): com o teste rodando mostra o tempo do CT em curso (tooltip com o total); pausado, mostra o
   icone de pausa; sem run, o icone de play.
 - Passos exibem "Acao" e "Resultado esperado" em blocos separados; o passo atual e destacado; "Aprovar restantes" marca os pendentes.

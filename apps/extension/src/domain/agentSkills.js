@@ -95,10 +95,12 @@ export function skillRelevance(skill, contextText = '') {
  * Skills ativas e validas, no formato do backend, respeitando os limites por requisicao.
  * Com `contextText`, as mais relevantes para o caso de teste/pagina vao primeiro; as demais completam o que sobrar.
  */
-export function selectEnabledSkills(list = [], contextText = '', { budget = MAX_TOTAL_CONTENT } = {}) {
+export function selectEnabledSkills(list = [], contextText = '', { budget = MAX_TOTAL_CONTENT, pinned = [] } = {}) {
+    const pinnedSet = new Set(pinned);
     const valid = (Array.isArray(list) ? list : [])
         .filter((s) => s && s.enabled !== false && !validateSkill(s).length)
-        .map((s, index) => ({ s, index, score: skillRelevance(s, contextText) }))
+        // skills que o agente pediu (load_skill) vem antes de qualquer outra e ficam ate o fim do CT
+        .map((s, index) => ({ s, index, score: pinnedSet.has(s.name) ? Infinity : skillRelevance(s, contextText) }))
         .sort((a, b) => b.score - a.score || a.index - b.index);
     const out = [];
     let total = 0;
@@ -113,6 +115,20 @@ export function selectEnabledSkills(list = [], contextText = '', { budget = MAX_
         out.push({ name: s.name, description: String(s.description).trim(), content: fitted });
     }
     return out;
+}
+
+export const MAX_SKILL_INDEX = 40;
+
+/**
+ * Indice das skills ativas que NAO foram enviadas por inteiro (nome + quando usar). Com ele o agente sabe que existem e pode
+ * pedir uma pelo nome (acao load_skill), em vez de depender so da relevancia calculada pelo texto.
+ */
+export function buildSkillIndex(list = [], selected = []) {
+    const sent = new Set(selected.map((s) => s.name));
+    return (Array.isArray(list) ? list : [])
+        .filter((s) => s && s.enabled !== false && !validateSkill(s).length && !sent.has(s.name))
+        .slice(0, MAX_SKILL_INDEX)
+        .map((s) => ({ name: s.name, description: String(s.description).trim() }));
 }
 
 /** Skills prontas para o QA instalar com um clique (ajuste o texto para o seu projeto). */

@@ -21,7 +21,7 @@ COMO AGIR:
 - Responda com UMA acao por vez (o preenchimento em lote, "fill_form", conta como uma so). Nao repita uma acao que ja falhou no HISTORICO; tente outra forma ou peca ajuda.
 - Acoes: click, type (target + text), select (target + value), check (target + value "true" ou "false"), press (key, ex.:
   Enter, Tab, Escape), scroll (direction: down, up, top ou bottom), wait (ms, ate 5000), navigate (url), fill_form
-  (fields), ask_human (question), verdict (verdict + evidence) e done.
+  (fields), load_skill (value = nome da skill do INDICE DE SKILLS), ask_human (question), verdict (verdict + evidence) e done.
 - Assim que o resultado esperado do PASSO ATUAL estiver comprovado ou claramente violado, use "verdict": "passed"
   (comprovado), "failed" (violado) ou "blocked" (nao foi possivel executar). Em "evidence", cite o que voce viu na tela
   ou nos elementos que prova isso. Nao decida sem evidencia.
@@ -82,6 +82,33 @@ CASO DE TESTE:
 
 {% endfor %}
 
+{% if run_plan %}
+PLANO DA BATERIA (ordem pensada para ser produtiva; use-o para se orientar, sem desviar do caso de teste):
+- Grupo (modulo/tela) deste CT: {{ run_plan.group }}{% if run_plan.position_in_group %} (CT {{ run_plan.position_in_group }} do grupo){% endif %}
+
+{% if run_plan.route %}
+- Rota/menu da tela: {{ run_plan.route }} (use "navigate" se ainda nao estiver nela)
+{% endif %}
+{% if run_plan.reason %}
+- Por que esta posicao: {{ run_plan.reason }}
+{% endif %}
+{% if run_plan.previous_group %}
+- CT anterior era do grupo "{{ run_plan.previous_group }}"{% if run_plan.previous_group == run_plan.group %}: voce provavelmente ja esta na tela certa, nao navegue a toa{% else %}: a tela mudou, navegue ate a deste CT{% endif %}.
+{% endif %}
+{% if run_plan.reset_state %}
+- Este CT precisa de ESTADO LIMPO: volte a tela inicial dele antes de agir, sem reaproveitar dados do CT anterior.
+{% endif %}
+{% if run_plan.risk != 'none' %}
+- Atencao: CT marcado como {{ run_plan.risk }}; marque "risk" nas acoes que forem irreversiveis ou sensiveis.
+{% endif %}
+{% if run_plan.next_group and run_plan.next_group != run_plan.group %}
+- O proximo CT e do grupo "{{ run_plan.next_group }}": nao deixe esta tela com dados pela metade.
+{% endif %}
+{% for tip in run_plan.strategy %}
+- Dica da bateria: {{ tip }}
+{% endfor %}
+
+{% endif %}
 {% if human_notes %}
 ORIENTACOES DO QA (contexto, dados especificos e dicas passados por quem acompanha a execucao; tem prioridade sobre dados gerados: use estes valores quando o passo precisar deles):
 {{ human_notes }}
@@ -98,6 +125,15 @@ rota, use "navigate"; quando listar campos ou dados, use-os no "fill_form". Se a
 Quando usar: {{ skill.description }}
 {{ skill.content }}
 </skill>
+{% endfor %}
+
+{% endif %}
+{% if skill_index %}
+INDICE DE SKILLS (outras skills da biblioteca do QA, cujo conteudo NAO esta acima). Se o passo atual envolve a tela, o fluxo ou o
+dado que alguma delas descreve, use a acao "load_skill" com "value" igual ao nome dela ANTES de agir: o conteudo vem no proximo
+turno e a skill fica carregada ate o fim do CT. Nao peca skill que nao se aplica nem uma que ja esta acima.
+{% for item in skill_index %}
+- {{ item.name }}: {{ item.description }}
 {% endfor %}
 
 {% endif %}

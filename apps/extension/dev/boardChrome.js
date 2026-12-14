@@ -54,6 +54,15 @@ export function resetExtensionStorage() {
 const listeners = new Set();
 const getSettings = () => new Promise((resolve) => storageGet(SETTINGS_KEYS, resolve));
 
+// O backend real normaliza o plano (ids estaveis, cardRef); o playground faz o minimo equivalente.
+const normalizeFakePlan = ({ cards = [] }) => (plan) => ({
+    ...plan,
+    checks: plan.checks.map((c, i) => ({
+        id: `c${i + 1}`, cardRef: cards.some((x) => x.ref === String(c.card_id)) ? String(c.card_id) : 'geral', title: c.title,
+        category: c.category, priority: c.priority, steps: c.steps, expected: c.expected
+    }))
+});
+
 // IA: o mesmo objeto cobre Gemini/Groq/Copilot (a escolha em Configuracoes so muda o rotulo).
 const ai = {
     fetchGeminiModels: fakeAi.fetchModels,
@@ -68,11 +77,20 @@ const ai = {
         fakeAi.setAiDelay(boardConfig().aiDelayMs);
         return fakeAi.assistantChatAi(payload);
     },
+    // Validacao de deploy: sempre simulada no playground.
+    deployPlanAi: (payload) => { fakeAi.setAiDelay(boardConfig().aiDelayMs); return fakeAi.deployPlanAi(payload).then(normalizeFakePlan(payload)); },
+    deployReportAi: (payload) => { fakeAi.setAiDelay(boardConfig().aiDelayMs); return fakeAi.deployReportAi(payload); },
+    deployAssistantAi: (payload) => { fakeAi.setAiDelay(boardConfig().aiDelayMs); return fakeAi.deployAssistantAi(payload); },
     // Agente de execucao: simulado por padrao; com "IA real" ligada usa o backend local (Copilot/Gemini).
     agentStepAi: (payload, settings) => {
         if (boardConfig().realAi) return realAgent.agentStepAi(payload, settings);
         fakeAi.setAiDelay(boardConfig().aiDelayMs);
         return fakeAi.agentStepAi(payload);
+    },
+    runPlanAi: (payload, settings) => {
+        if (boardConfig().realAi) return realAgent.runPlanAi(payload, settings);
+        fakeAi.setAiDelay(boardConfig().aiDelayMs);
+        return fakeAi.runPlanAi(payload);
     },
     agentCapabilitiesAi: (payload, settings) => (boardConfig().realAi ? realAgent.agentCapabilitiesAi(payload, settings) : fakeAi.agentCapabilitiesAi()),
     draftFailureReportAi: (payload) => {

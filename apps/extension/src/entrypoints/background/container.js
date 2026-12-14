@@ -8,6 +8,7 @@ import * as copilot from '../../infrastructure/ai/copilot.js';
 import * as failureDraft from '../../infrastructure/ai/failureDraft.js';
 import * as estimateSuggest from '../../infrastructure/ai/estimateSuggest.js';
 import * as assistant from '../../infrastructure/ai/assistant.js';
+import * as deployAi from '../../infrastructure/ai/deployValidation.js';
 import * as agent from '../../infrastructure/ai/agent.js';
 import * as scenarioGateway from '../../infrastructure/ai/scenarioGateway.js';
 import * as authClient from '../../infrastructure/backend/authClient.js';
@@ -21,7 +22,7 @@ import { getSettings, saveSettings } from '../../infrastructure/persistence/sett
 import { createSupportMonitor } from '../../application/supportMonitor.js';
 
 export function createContainer() {
-    const ai = { ...gemini, ...groq, ...copilot, ...failureDraft, ...estimateSuggest, ...assistant, ...agent };
+    const ai = { ...gemini, ...groq, ...copilot, ...failureDraft, ...estimateSuggest, ...assistant, ...deployAi, ...agent };
 
     const deps = {
         getSettings,
