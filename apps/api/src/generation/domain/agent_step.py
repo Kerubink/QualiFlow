@@ -20,7 +20,11 @@ MAX_SKILL_CONTENT = 200_000
 MAX_SKILLS_TOTAL = 300_000
 SKILL_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,40}$")
 
-ACTIONS = ("click", "type", "select", "check", "press", "scroll", "wait", "navigate", "fill_form", "ask_human", "verdict", "done")
+ACTIONS = (
+    "click", "type", "select", "check", "press", "scroll", "wait", "navigate", "fill_form", "load_skill", "ask_human", "verdict", "done",
+)
+MAX_SKILL_INDEX = 40
+MAX_PLAN_STRATEGY = 4
 ELEMENT_ACTIONS = ("click", "type", "select", "check")
 VERDICTS = ("passed", "failed", "blocked")
 RISKS = ("none", "destructive", "sensitive")
@@ -128,8 +132,26 @@ def prepare_history(history):
     return prepared
 
 
+def _prepare_run_plan(plan):
+    """Plano da bateria para o CT atual (grupo/tela, rota, CTs vizinhos). Vazio (None) se nao houver plano."""
+    if not isinstance(plan, dict) or not str(plan.get("group") or "").strip():
+        return None
+    risk = plan.get("risk") if plan.get("risk") in RISKS else "none"
+    return {
+        "group": _clip(plan.get("group"), 60),
+        "route": _clip(plan.get("route"), 200),
+        "reason": _clip(plan.get("reason"), 240),
+        "risk": risk,
+        "reset_state": bool(plan.get("resetState")),
+        "previous_group": _clip(plan.get("previousGroup"), 60),
+        "next_group": _clip(plan.get("nextGroup"), 60),
+        "position_in_group": _clip(plan.get("positionInGroup"), 20),
+        "strategy": [s for s in (_clip(i, 200) for i in (plan.get("strategy") or [])[:MAX_PLAN_STRATEGY]) if s],
+    }
+
+
 def prepare_agent_context(context):
-    """Contexto do runner (card, CT, progresso) mais as orientacoes que o QA passou ao agente."""
+    """Contexto do runner (card, CT, progresso, plano da bateria) mais as orientacoes que o QA passou ao agente."""
     context = context if isinstance(context, dict) else {}
     base = prepare_context(context)
     return {
@@ -137,7 +159,22 @@ def prepare_agent_context(context):
         "test_case": base["test_case"],
         "run": base["run"],
         "human_notes": _clip(context.get("humanNotes"), MAX_HUMAN_NOTES),
+        "run_plan": _prepare_run_plan(context.get("plan")),
     }
+
+
+def prepare_skill_index(index):
+    """Indice das skills ativas que NAO foram enviadas por inteiro (nome + quando usar): o agente pode pedir uma pelo nome."""
+    out, seen = [], set()
+    for item in (index if isinstance(index, list) else [])[:MAX_SKILL_INDEX]:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("name") or "").strip()
+        description = " ".join(str(item.get("description") or "").split())[:MAX_SKILL_DESCRIPTION]
+        if SKILL_NAME_RE.match(name) and name not in seen and description:
+            seen.add(name)
+            out.append({"name": name, "description": description})
+    return out
 
 
 def prepare_skills(skills):
@@ -226,7 +263,7 @@ def _normalize_fields(raw_fields, by_id):
     return fields
 
 
-def normalize_step(parsed, elements):
+def normalize_step(parsed, elements, skill_names=()):
     """Converte a resposta (ja validada no schema) na acao devolvida a extensao.
 
     Resposta inutilizavel (alvo inexistente, campo obrigatorio ausente, digitar em campo sensivel) NAO derruba o
@@ -285,6 +322,12 @@ def normalize_step(parsed, elements):
     if action == "navigate":
         url = _opt_text(parsed.get("url"), 500)
         return _step(thought, "navigate", url=url, risk=risk) if url else _ask_human(thought, "A IA nao disse para qual endereco navegar.")
+
+    if action == "load_skill":
+        name = _opt_text(parsed.get("value"), 60)
+        if name in skill_names:
+            return _step(thought, "load_skill", value=name)
+        return _ask_human(thought, "A IA pediu uma skill que nao existe na biblioteca. Diga como ela deve prosseguir.")
 
     if action == "ask_human":
         question = _opt_text(parsed.get("question"), MAX_TEXT) or "Preciso de ajuda para continuar este passo."

@@ -7,6 +7,8 @@ import { bindHeaderTimer, renderHeaderTimer } from './headerBar.js';
 import { toggleHub } from './hub.js';
 import { toggleCriteria } from './criteriaPanel.js';
 import { toggleAssistant } from './assistantPanel.js';
+import { renderDeploy, useChatTextAsNote } from './deployView.js';
+import { toggleChat, closeChat } from './deployChat.js';
 import { toggleAgent } from './agentPanel.js';
 import { toggleUiToolbar } from './uiToolbar.js';
 import { disableDockFix, enableDockFix } from './dockFix.js';
@@ -15,7 +17,24 @@ import { initSettingsMenu } from './settingsMenu.js';
 import { ctElapsedMs, isPaused, onTick, runElapsedMs } from './timers.js';
 import { bubbleStatus } from '../../../domain/runTimer.js';
 
-export function openRunnerWindow() {
+/** Modo da janela: 'runner' (execucao de CTs do Azure) ou 'deploy' (validacao de deploy card a card). */
+let mode = 'runner';
+const RUNNER_ONLY_BUTTONS = ['qualiflow-runner-agent', 'qualiflow-runner-criteria', 'qualiflow-runner-hub'];
+
+function applyMode(w) {
+    const deploy = mode === 'deploy';
+    const title = w.querySelector('#qualiflow-runner-title');
+    if (title) title.lastChild.textContent = deploy ? ' Validação de Deploy' : ' Test Runner';
+    RUNNER_ONLY_BUTTONS.forEach((id) => { const b = w.querySelector(`#${id}`); if (b) b.hidden = deploy; });
+    const assistant = w.querySelector('#qualiflow-runner-assistant');
+    if (assistant) assistant.setAttribute('aria-label', deploy ? 'Assistente da validação' : 'Assistente de QA');
+    const bubble = document.getElementById('qualiflow-runner-bubble');
+    if (bubble) bubble.title = deploy ? 'Abrir Validação de Deploy' : 'Abrir Test Runner';
+}
+
+export function openRunnerWindow(options) {
+    const next = options && typeof options === 'object' && (options.mode === 'deploy' || options.mode === 'runner') ? options.mode : mode;
+    if (next !== mode) { mode = next; closeChat(); }
     let w = document.getElementById('qualiflow-runner-window');
     if (!w) {
         w = document.createElement('div');
@@ -70,7 +89,7 @@ export function openRunnerWindow() {
         initSettingsMenu(w, { isDocked: () => docked, toggleDock: () => setDocked(w, !docked) });
         document.getElementById('qualiflow-runner-hub').addEventListener('click', toggleHub);
         document.getElementById('qualiflow-runner-criteria').addEventListener('click', toggleCriteria);
-        document.getElementById('qualiflow-runner-assistant').addEventListener('click', toggleAssistant);
+        document.getElementById('qualiflow-runner-assistant').addEventListener('click', () => (mode === 'deploy' ? toggleChat(useChatTextAsNote) : toggleAssistant()));
         document.getElementById('qualiflow-runner-agent').addEventListener('click', toggleAgent);
         document.getElementById('qualiflow-runner-uitools').addEventListener('click', toggleUiToolbar);
         document.getElementById('qualiflow-runner-console').addEventListener('click', toggleConsole);
@@ -88,7 +107,12 @@ export function openRunnerWindow() {
     hideRunnerBubble();
     w.classList.remove('qualiflow-hidden');
     syncDockPush(w);
-    loadSession();
+    applyMode(w);
+    if (mode === 'deploy') {
+        renderDeploy(document.getElementById('qualiflow-runner-session-info'), document.getElementById('qualiflow-runner-content'));
+    } else {
+        loadSession();
+    }
 }
 
 function minimizeRunnerWindow(w) {
@@ -114,7 +138,7 @@ function ensureRunnerBubble() {
     bubble = document.createElement('div');
     bubble.id = 'qualiflow-runner-bubble';
     bubble.className = 'qualiflow-root qualiflow-hidden';
-    bubble.title = 'Abrir Test Runner';
+    bubble.title = mode === 'deploy' ? 'Abrir Validação de Deploy' : 'Abrir Test Runner';
     bubble.setAttribute('role', 'button');
     bubble.setAttribute('tabindex', '0');
     bubble.setAttribute('aria-label', 'Abrir Test Runner');
@@ -175,7 +199,7 @@ function renderBubbleStatus() {
         runMs: active ? runElapsedMs() : 0
     });
 
-    bubble.title = status.title;
+    bubble.title = status.mode === 'idle' && mode === 'deploy' ? 'Abrir Validação de Deploy' : status.title;
     bubble.setAttribute('aria-label', status.mode === 'idle' ? 'Abrir Test Runner' : status.title);
     if (bubble.dataset.mode !== status.mode) {
         bubble.dataset.mode = status.mode;

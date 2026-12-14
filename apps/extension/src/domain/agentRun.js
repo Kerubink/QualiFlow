@@ -1,6 +1,6 @@
 /* Regras puras do agente de execucao: seguranca das acoes, limites do ciclo e historico. Sem DOM nem chrome.* */
 
-export const AGENT_ACTIONS = Object.freeze(['click', 'type', 'select', 'check', 'press', 'scroll', 'wait', 'navigate', 'fill_form', 'ask_human', 'verdict', 'done']);
+export const AGENT_ACTIONS = Object.freeze(['click', 'type', 'select', 'check', 'press', 'scroll', 'wait', 'navigate', 'fill_form', 'load_skill', 'ask_human', 'verdict', 'done']);
 export const ELEMENT_ACTIONS = Object.freeze(['click', 'type', 'select', 'check']);
 export const MAX_ACTIONS_PER_RUN = 1000; // por caso de teste
 export const MAX_ACTIONS_PER_SUITE = 10000; // somando todos os CTs de uma bateria
@@ -48,6 +48,7 @@ export function describeAction(step = {}, element = null) {
         case 'wait': return `Aguardar ${Math.min(Number(step.ms) || 1000, MAX_WAIT_MS)} ms`;
         case 'navigate': return `Abrir ${String(step.url || '?')}`;
         case 'fill_form': return `Preencher ${Array.isArray(step.fields) ? step.fields.length : 0} campos do formulário`;
+        case 'load_skill': return `Consultar a skill ${String(step.value || '?')}`;
         case 'ask_human': return `Pedir ajuda: ${String(step.question || '')}`;
         case 'verdict': return `Veredito do passo: ${String(step.verdict || '?')}`;
         case 'done': return 'Concluir o caso de teste';

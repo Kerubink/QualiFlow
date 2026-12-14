@@ -130,12 +130,70 @@ export async function assistantChatAi({ context = {}, messages = [] }) {
     return `Sobre ${where} (IA simulada): confira se o resultado esperado ("${step?.expected || 'conforme os critérios'}") aparece na tela antes de marcar o passo.`;
 }
 
+/** Plano de validacao de deploy simulado: 2 verificacoes por card + smoke geral. */
+export async function deployPlanAi({ environment = 'hml', cards = [] }) {
+    await wait(aiDelay);
+    const checks = [{ card_id: 'geral', title: 'Smoke: login e navegação principal', category: 'smoke', priority: 'critical', steps: ['Acessar o ambiente e autenticar', 'Abrir as telas do menu'], expected: 'Telas carregam sem erro e sem erros no console' }];
+    cards.forEach((c) => {
+        checks.push({ card_id: c.ref, title: `${c.title}: fluxo principal`, category: 'funcional', priority: 'high', steps: ['Abrir a tela do card', 'Executar o fluxo descrito nos critérios'], expected: c.acceptance_criteria && c.acceptance_criteria !== '(vazio)' ? c.acceptance_criteria.slice(0, 160) : 'Funciona como descrito no card' });
+        checks.push({ card_id: c.ref, title: `${c.title}: regressão da tela`, category: 'regressao', priority: 'medium', steps: ['Navegar pelas telas vizinhas'], expected: 'Nada quebrou' });
+    });
+    return { summary: `Plano simulado para ${environment.toUpperCase()} (${cards.length} card(s)).`, preconditions: ['Usuário de teste com perfil completo'], risks: ['Telas vizinhas aos cards alterados'], checks };
+}
+
+/** Relatorio simulado: veredito igual ao sugerido pelas regras (calculado pelo cliente no playground). */
+export async function deployReportAi({ session = {}, qaVerdict = '' }) {
+    await wait(aiDelay);
+    const checks = session.checks || [];
+    const failed = checks.filter((c) => c.status === 'failed');
+    const critical = failed.some((c) => c.priority === 'critical' || c.priority === 'high');
+    const verdict = qaVerdict || (critical ? 'rejected' : failed.length || checks.some((c) => c.status === 'pending') ? 'approved_with_caveats' : 'approved');
+    return {
+        verdict,
+        suggestedVerdict: verdict,
+        verdictReasons: [],
+        executiveSummary: `Validação simulada: ${checks.filter((c) => c.status === 'passed').length} de ${checks.length} verificações aprovadas, ${failed.length} reprovada(s).`,
+        findings: failed.map((c) => `${c.title}: ${c.notes || 'sem anotação'}`),
+        risks: failed.length ? ['Itens reprovados ainda abertos'] : [],
+        recommendations: failed.length ? ['Corrigir e revalidar os itens reprovados antes de liberar'] : ['Liberar o deploy'],
+        rollbackAdvice: critical ? 'Considere rollback se o item crítico não for corrigido rapidamente.' : ''
+    };
+}
+
+/** Assistente simulado da validacao de deploy. */
+export async function deployAssistantAi({ context = {}, messages = [] }) {
+    await wait(aiDelay);
+    const focus = context.session?.checks?.find((c) => c.id === context.focusCheckId);
+    const last = String(messages.at(-1)?.text || '');
+    if (/console|erro/i.test(last) && context.session?.console) return `Erros capturados (IA simulada):\n- ${context.session.console.split('\n').slice(0, 3).join('\n- ')}`;
+    return focus
+        ? `Sobre "${focus.title}" (IA simulada): confira se "${focus.expected}" aparece na tela e anote o que viu antes de decidir se é bug.`
+        : 'Pergunte sobre um item da validação (IA simulada).';
+}
+
 /** Capacidades do provedor simulado (o real devolve visao/skills conforme o provedor e o modo do backend). */
 export async function agentCapabilitiesAi() {
     return { provider: 'simulado', vision: false, nativeSkills: false, mode: 'playground' };
 }
 
 const quoted = (text) => (/"([^"]+)"/.exec(String(text || '')) || [])[1] || '';
+/** Plano de execucao simulado: agrupa por palavra-chave do titulo (login, cadastro, consulta, exclusao) para exercitar a tela. */
+export async function runPlanAi({ cases = [] }) {
+    await wait(aiDelay);
+    const rules = [[/login|entrar|acesso|senha/i, 'Login', '/login', 0], [/cadastr|criar|novo|incluir/i, 'Cadastro', '/cadastro', 1],
+        [/exclu|remov|apag|cancel/i, 'Exclusão', null, 3]];
+    const rank = (c) => (rules.find(([re]) => re.test(c.title)) || [null, 'Consulta', null, 2]);
+    const order = [...cases].sort((a, b) => rank(a)[3] - rank(b)[3]).map((c) => {
+        const [, group, route, position] = rank(c);
+        return { id: c.id, group, route, reason: `Simulado: ${group.toLowerCase()} vem na posição ${position + 1} da jornada.`, risk: position === 3 ? 'destructive' : 'none', reset_state: false };
+    });
+    return {
+        summary: 'Plano simulado: acesso, cadastro, consulta e por último o que apaga.',
+        strategy: ['Crie o registro no primeiro CT de cadastro e reaproveite nos seguintes.'],
+        order: order.map((o) => ({ id: o.id, group: o.group, route: o.route, reason: o.reason, risk: o.risk, resetState: o.reset_state }))
+    };
+}
+
 const act = (thought, fields) => ({
     thought, action: null, target: null, text: null, value: null, key: null, direction: null, ms: null, url: null,
     question: null, verdict: null, evidence: null, risk: 'none', ...fields

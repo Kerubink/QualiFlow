@@ -10,6 +10,7 @@ import { createCardDataHandlers } from './handlers/cardData.js';
 import { createScenarioHandlers } from './handlers/scenarios.js';
 import { createTestRunnerHandlers } from './handlers/testRunner.js';
 import { createAssistantHandlers } from './handlers/assistant.js';
+import { createDeployValidationHandlers } from './handlers/deployValidation.js';
 import { createAgentHandlers } from './handlers/agent.js';
 
 const SUPPORT_MONITOR_ALARM_NAME = 'qualiflow-support-status-monitor';
@@ -43,6 +44,7 @@ const handlers = mergeHandlers(
     createSprintEstimationHandlers(deps),
     createTestRunnerHandlers(deps),
     createAssistantHandlers(deps),
+    createDeployValidationHandlers(deps),
     createAgentHandlers(deps),
     createAiHandlers(deps),
     createScenarioHandlers(deps),

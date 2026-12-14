@@ -129,13 +129,14 @@ export function renderRunCompletedUI(content) {
         rerun.addEventListener('click', () => {
             if (!confirm(`Encerrar esta execução e iniciar uma nova apenas com os ${failed.size} CT(s) reprovado(s)?`)) return;
             const subset = filterSelected(st.testCases, failed);
+            const plan = st.plan || null;
             content.innerHTML = '<div class="qualiflow-run-status qualiflow-run-status-ok" role="status">Encerrando a execução atual...</div>';
             sendRuntimeMessage({ action: RuntimeActions.COMPLETE_TEST_RUN, runId: st.runId, state: 'Completed', executedTestCaseIds: executedIds(st) }, (res) => {
                 if (res && res.error) alert('Erro ao concluir a execução atual: ' + res.error);
                 else notifyReassign(res);
                 S.runnerState = null;
                 notifyRunStateChanged();
-                initializeTestRun(subset);
+                initializeTestRun(subset, plan);
             });
         });
     }

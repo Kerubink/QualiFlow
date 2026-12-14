@@ -282,6 +282,64 @@ def assistant_chat():
         )
 
 
+def _deploy_route(call):
+    """Padrao das rotas de validacao de deploy: autentica o provedor, chama o caso de uso e mapeia os erros."""
+    body = request.get_json(silent=True) or {}
+    selected_ai = normalize_selected_ai(body.get("selectedAi"))
+
+    github_token, auth_error = _resolve_github_token(selected_ai)
+    if auth_error:
+        return auth_error
+
+    try:
+        return jsonify({"success": True, **call(selected_ai, _ai_settings_with_skills(body), body, github_token)})
+    except ValueError as error:
+        return error_response("INVALID_BODY", str(error), 400)
+    except Exception as error:
+        normalized = classify_ai_error(selected_ai, error)
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": {
+                        "code": normalized["code"],
+                        "message": normalized["message"],
+                        "details": str(error) if is_development() else None,
+                    },
+                }
+            ),
+            normalized["httpStatus"],
+        )
+
+
+@scenario_routes.post("/api/deploy/plan")
+def deploy_plan():
+    """Plano de validacao de deploy por IA (so gera o plano: nada e gravado no board)."""
+    return _deploy_route(lambda ai, settings, body, token: {"plan": generation_service.plan_deploy_validation(
+        ai, settings, body.get("environment"), body.get("cards"), body.get("notes"), github_token=token)})
+
+
+@scenario_routes.post("/api/deploy/report")
+def deploy_report():
+    """Relatorio final e veredito da validacao de deploy."""
+    return _deploy_route(lambda ai, settings, body, token: {"report": generation_service.report_deploy_validation(
+        ai, settings, body.get("session"), body.get("qaVerdict"), github_token=token)})
+
+
+@scenario_routes.post("/api/deploy/assistant")
+def deploy_assistant():
+    """Assistente de QA da validacao de deploy (resposta em texto, JSON unico)."""
+    return _deploy_route(lambda ai, settings, body, token: {"reply": generation_service.deploy_assistant_reply(
+        ai, settings, body.get("context"), body.get("messages"), github_token=token)})
+
+
+@scenario_routes.post("/api/run/plan")
+def run_plan_route():
+    """Ordem produtiva dos CTs do runner, agrupados por modulo/tela (so sugere: nada e gravado no board)."""
+    return _deploy_route(lambda ai, settings, body, token: {"plan": generation_service.plan_run_order(
+        ai, settings, body.get("workItem"), body.get("cases"), body.get("notes"), github_token=token)})
+
+
 @scenario_routes.get("/api/agent/capabilities")
 def agent_capabilities():
     """O que o provedor escolhido suporta no agente de testes (captura de tela, skills nativas, modo do Copilot)."""
@@ -302,7 +360,7 @@ def agent_step():
     try:
         step = agent_service.agent_step(
             selected_ai, _agent_ai_settings(body), body.get("context"), body.get("observation"),
-            body.get("history"), body.get("skills"), github_token=github_token,
+            body.get("history"), body.get("skills"), github_token=github_token, skill_index=body.get("skillIndex"),
         )
         return jsonify({"success": True, "step": step})
     except ValueError as error:

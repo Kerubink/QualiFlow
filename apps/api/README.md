@@ -107,6 +107,8 @@ rascunho por IA (`report`); com varias falhas o relatorio e consolidado.
 
 `POST /api/estimates/suggest` (`selectedAi`, `cards` ate 8 com `id`, `title`, `type`, `description`, `acceptance_criteria`, `technical_detail`, `existing_test_count`; `reference` opcional com cards ja pontuados; `aiSettings`) devolve `estimates` com `storyPoints` (escala 1-21 de Fibonacci, ajustada ao valor mais proximo), `confidence`, `estimatedTestCases`, `testEffortHours`, `rationale` e `risks`. So le: nunca grava no board.
 
+`POST /api/deploy/plan` (`selectedAi`, `environment` dev|hml|prd, `cards` ate 25 com `ref`/`id`, `title`, `type`, `description`, `acceptance_criteria`, `notes` opcional, `aiSettings`) devolve `plan` (`summary`, `preconditions`, `risks`, `checks` com `id`, `cardRef`, `title`, `category`, `priority`, `steps`, `expected`) para validar um deploy pelo front. `POST /api/deploy/report` (`session` com cards, `checks` e seus `status`/`notes`/`evidenceCount`/`bugIds`, `qaVerdict` opcional) devolve `report` (`verdict`, `suggestedVerdict`, `verdictReasons`, `executiveSummary`, `findings`, `risks`, `recommendations`, `rollbackAdvice`); o veredito da IA nunca e mais brando que o sugerido pelas regras de `generation/domain/deploy_validation.py`. `POST /api/deploy/assistant` (`context` com a sessao e `focusCheckId`, `messages`) devolve `reply` em texto. Nenhuma grava no board.
+
 `POST /api/assistant/chat` e o assistente de QA do runner: recebe `selectedAi`, `aiSettings`, `context` (card, CT atual com passos
 e anotacoes, progresso da run, ambiente, erros de console e notas) e `messages` (historico `{role: user|assistant, text}`; a
 ultima precisa ser do QA, ate 14 sao usadas) e devolve `{ success, reply }` com texto livre em pt-BR. O backend nao guarda
@@ -115,7 +117,9 @@ nao inventar dados fora do contexto e usar dados ficticios; `400 INVALID_BODY` p
 
 ### Agente de execucao de testes (`/api/agent/*`)
 
-`POST /api/agent/step` devolve a **proxima acao** do agente para o passo atual de um CT. Nao guarda estado: a extensao executa
+`POST /api/run/plan` (`selectedAi`, `workItem`, `cases` ate 60 com `id`, `title`, `steps`, `notes` opcional, `aiSettings`) devolve `plan` (`summary`, `strategy`, `order` com `id`, `group`, `route`, `reason`, `risk`, `resetState`, e `groups`): a ordem produtiva dos CTs agrupados por modulo/tela. A IA so sugere; `generation/domain/run_plan.py` garante que todo CT apareca uma unica vez e que os grupos fiquem contiguos. Nao grava nada no board.
+
+`POST /api/agent/step` devolve a **proxima acao** do agente para o passo atual de um CT. `context.plan` (grupo/tela, rota e CTs vizinhos do plano da bateria) entra no prompt, e `skillIndex` (nome + descricao das skills ativas que nao foram enviadas por inteiro) permite a acao `load_skill`, que pede uma skill pelo nome; o conteudo vem no proximo turno (`skills`). Nao guarda estado: a extensao executa
 a acao na pagina e reenvia tudo a cada turno. Body: `selectedAi`, `aiSettings`, `context` (`workItem`, `testCase` com
 `currentStepOrder` e passos, `run`, `humanNotes` com dados/orientacoes do QA), `observation` (`url`, `title`, `text`, `alerts`,
 `scroll`, ate 150 `elements` com `id/tag/role/type/name/value/checked/disabled/required/secret/href` e `screenshot` opcional em

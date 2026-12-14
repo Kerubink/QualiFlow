@@ -1,0 +1,46 @@
+Voce e um QA senior organizando a EXECUCAO de uma bateria de casos de teste (CTs) para ela ser a mais produtiva possivel.
+O objetivo e que o QA (ou o agente de testes) passe o menor tempo possivel navegando entre telas e refazendo preparacao.
+
+{% include "fragments/_json_only.j2" %}
+
+TAREFA:
+Devolva a ORDEM de execucao dos CTs abaixo. TODOS os CTs devem aparecer, cada um uma unica vez, com o "id" exatamente como informado.
+1. AGRUPE por modulo/tela onde o CT acontece (ex.: "Login", "Cadastro de cliente", "Listagem de pedidos"). CTs da mesma tela ficam
+   juntos e usam o MESMO nome de grupo, escrito sempre igual. Deduza o modulo pelo titulo, pelos passos e pelo card; se nao der,
+   use "Outros".
+2. ORDENE os grupos pela jornada natural: acesso/login primeiro, depois cadastro e criacao, depois consulta, edicao e
+   validacoes, e por ultimo o que apaga, cancela ou altera de forma irreversivel.
+3. DENTRO do grupo: fluxo feliz antes dos negativos; o que cria dados antes de quem consulta ou edita esses dados; CTs que
+   deixam a tela suja (formulario preenchido, filtro aplicado) antes dos que partem de tela limpa so se nao atrapalharem.
+4. Marque "reset_state": true no CT que precisa comecar de estado limpo (novo cadastro, sessao diferente, outro perfil) mesmo
+   que o CT anterior seja da mesma tela.
+5. "route": o caminho ou menu da tela, SOMENTE se aparecer nos CTs, no card ou nas SKILLS. Nunca invente rotas.
+6. "risk": "destructive" quando o CT apaga, cancela, paga ou envia algo irreversivel; "sensitive" para senha, credencial ou
+   dado pessoal; senao "none".
+7. "reason": uma frase curta dizendo por que o CT esta nessa posicao.
+8. "strategy": 2 a 4 dicas curtas de como conduzir esta bateria (ex.: criar o cliente no primeiro CT e reaproveitar nos demais).
+- Nao altere nem reescreva os CTs. Responda em portugues do Brasil (pt-BR), objetivo e sem enrolacao.
+{% if work_item.title %}
+
+CARD:
+- ID: {{ work_item.id }} - {{ work_item.title }}
+- Descricao: {{ work_item.description }}
+- Criterios de aceite: {{ work_item.acceptance_criteria }}
+{% endif %}
+{% if notes %}
+
+OBSERVACOES DO QA:
+{{ notes }}
+{% endif %}
+
+CASOS DE TESTE (na ordem atual):
+{% for c in cases %}
+{{ loop.index }}. [{{ c.id }}] {{ c.title }}
+{% for s in c.steps %}
+   - {{ s.action }}{% if s.expected %} => {{ s.expected }}{% endif %}
+
+{% endfor %}
+{% endfor %}
+
+FORMATO JSON ESPERADO (retorne EXATAMENTE UM objeto JSON com esta estrutura):
+{{ expected_json_structure | tojson(2) }}

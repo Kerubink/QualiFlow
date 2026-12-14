@@ -42,6 +42,7 @@ export function serializeRun(state, { now = Date.now(), workItemId, notes = '' }
         runId: state.runId,
         currentTcIndex: state.currentTcIndex,
         testCases: state.testCases,
+        plan: state.plan || null,
         results: state.results || [],
         stepResults: state.stepResults || {},
         overallOutcomes: state.overallOutcomes || {},
@@ -87,6 +88,7 @@ export function restoreRun(snapshot, now = Date.now()) {
     const events = [...(snapshot.events || []), { at: now, text: 'Execução restaurada após recarregar a página (retome para continuar)' }];
     return {
         testCases: snapshot.testCases,
+        plan: snapshot.plan || null,
         currentTcIndex: snapshot.currentTcIndex,
         runId: snapshot.runId,
         results: snapshot.results,
