@@ -1,0 +1,4 @@
+node_modules/
+dist/
+# gerado por scripts/sync-tokens.mjs a partir da extensao (fonte unica da identidade visual)
+src/renderer/tokens.css
