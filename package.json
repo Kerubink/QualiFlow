@@ -6,6 +6,6 @@
     "lint": "npm --prefix apps/extension run lint",
     "typecheck": "npm --prefix apps/extension run typecheck && python3 -m compileall -q apps/api/src",
     "build": "npm --prefix apps/extension run build",
-    "test": "npm --prefix apps/extension test && cd apps/api && . .venv/bin/activate && pytest -q"
+    "test": "npm --prefix apps/extension test && npm --prefix apps/desktop test && cd apps/api && . .venv/bin/activate && pytest -q"
   }
 }

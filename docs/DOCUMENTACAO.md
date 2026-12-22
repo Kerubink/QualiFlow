@@ -400,6 +400,10 @@ Enquanto o modelo responde (chamadas que podem levar dezenas de segundos), o bac
 cada ~8s com `waitingSeconds` ("... aguardando a IA ha 24s"), mantendo o stream ativo e o painel de lotes atualizado;
 o service worker da extensao tambem faz um keep-alive durante a geracao para o Chrome nao encerra-lo por inatividade.
 
+Planos gratuitos (Gemini/Groq): em limite de uso (429) o backend espera o tempo indicado pelo provedor e repete; lotes que
+falharem sao reenviados um CT por vez e o resultado traz `notices` dizendo quantos cenarios planejados nao foram gerados
+(ver `apps/api/README.md`, "Planos gratuitos").
+
 Anti-repeticao entre lotes: cada lote recebe em `already_generated` os CTs (id/titulo) ja gerados pelos lotes
 anteriores e o prompt proibe repeti-los. Alem disso, o backend remove repeticoes (mesmo titulo normalizado, titulo e
 passos muito parecidos ou passos praticamente identicos; fica a primeira ocorrencia) a cada lote e no
