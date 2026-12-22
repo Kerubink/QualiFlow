@@ -10,11 +10,12 @@ import threading
 import time
 
 from ...shared.log import log
+from ...shared.usage_meter import run_in_current_context
 from ..domain import deploy_validation as deploy
 from ..domain import run_plan
 from ..domain.criteria import parse_acceptance_criteria
 from ..domain.deduplication import remove_duplicate_scenarios
-from ..domain.errors import classify_ai_error
+from ..domain.errors import classify_ai_error, is_daily_limit_error, is_rate_limit_error
 from ..domain.existing_tests import apply_reuse_decisions, attach_existing_ids, digest_existing_tests
 from ..domain.assistant_chat import prepare_context, prepare_messages
 from ..domain.images import analysis_to_text, image_refs
@@ -31,6 +32,7 @@ def _card_label(card_data):
 
 
 HEARTBEAT_SECONDS = 8
+MAX_RETRY_CALLS = 6  # reenvios de CTs individuais por geracao
 
 
 def _elapsed(started_at):
@@ -145,46 +147,29 @@ class GenerationService:
             "totalBatches": len(batches),
         }
 
-        for batch_index, batch_plan in enumerate(batches):
-            yield "progress", {
-                "stage": "batch-progress",
-                "message": f"Gerando lote {batch_index + 1} de {len(batches)}...",
-                "batchIndex": batch_index + 1,
-                "totalBatches": len(batches),
-            }
+        failed = []  # [(plano do lote, erro)] -- lotes que nao geraram nada
+        rate_limited = False
+        daily_limit = False
+        total_batches = len(batches)
 
+        def run_batch(label, batch_plan, batch_number):
+            """Generator: gera um lote e junta os CTs novos em generated_tests. Devolve None se ok ou o erro se falhou."""
+            nonlocal generated_tests
+            progress = {"stage": "batch-progress", "message": f"Gerando {label}...", "batchIndex": batch_number, "totalBatches": total_batches}
+            yield "progress", progress
             batch_prompt = self._prompts.build_batch_prompt(
-                card_data,
-                criteria_list,
-                rules,
-                batch_plan,
-                generation_settings,
-                user_focus,
-                technical_detail,
-                already_generated=generated_tests,
-                image_analysis=image_analysis,
+                card_data, criteria_list, rules, batch_plan, generation_settings, user_focus, technical_detail,
+                already_generated=generated_tests, image_analysis=image_analysis,
             )
             try:
                 batch_result = yield from self._await_ai(
-                    lambda: self._ai.json_prompt(selected_ai, ai_settings, batch_prompt, 0.2, github_token),
-                    {
-                        "stage": "batch-progress",
-                        "message": f"Gerando lote {batch_index + 1} de {len(batches)}...",
-                        "batchIndex": batch_index + 1,
-                        "totalBatches": len(batches),
-                    },
+                    lambda: self._ai.json_prompt(selected_ai, ai_settings, batch_prompt, 0.2, github_token), progress
                 )
             except Exception as error:
-                # Nao deixa UM lote com falha (timeout, JSON malformado, rate limit) derrubar os
-                # demais lotes ja gerados com sucesso -- sem isso, uma unica falha jogava fora tudo
-                # e caia no fallback legado (single-shot, sem decomposicao), que tende a gerar bem
-                # menos casos de teste do que a geracao em lote completa.
-                log(
-                    "geracao",
-                    f"lote {batch_index + 1}/{len(batches)} FALHOU, pulando (demais lotes seguem)",
-                    erro=f"{type(error).__name__}: {error}",
-                )
-                continue
+                # Um lote com falha (limite do provedor, timeout, JSON cortado) nao derruba os ja gerados; ele volta
+                # na fase de reenvio abaixo, em CTs individuais.
+                log("geracao", f"{label} FALHOU", erro=f"{type(error).__name__}: {error}")
+                return error
             batch_cases = batch_result.get("test_cases") if isinstance(batch_result, dict) else None
             batch_cases = batch_cases if isinstance(batch_cases, list) else []
             batch_cases = attach_existing_ids(batch_cases, update_map, batch_plan)
@@ -193,11 +178,50 @@ class GenerationService:
             unique_cases, duplicates = remove_duplicate_scenarios([*generated_tests, *batch_cases])
             added = len(unique_cases) - len(generated_tests)
             generated_tests = unique_cases
-            log(
-                "geracao",
-                f"lote {batch_index + 1}/{len(batches)} ok",
-                cts=added,
-                repetidos_removidos=len(duplicates) or None,
+            log("geracao", f"{label} ok", cts=added, repetidos_removidos=len(duplicates) or None)
+            return None
+
+        for batch_index, batch_plan in enumerate(batches):
+            error = yield from run_batch(f"lote {batch_index + 1} de {total_batches}", batch_plan, batch_index + 1)
+            if error is None:
+                continue
+            failed.append((batch_plan, error))
+            rate_limited = rate_limited or is_rate_limit_error(error)
+            if is_daily_limit_error(error):
+                daily_limit = True
+                break  # cota do dia acabou: os proximos lotes falhariam igual
+
+        # Reenvio dos lotes que falharam, um CT por chamada (resposta curta: cabe no limite de saida e de tokens por
+        # minuto dos planos gratuitos). No maximo MAX_RETRY_CALLS chamadas para nao queimar a cota do usuario.
+        pending = [item for plan, _error in failed for item in plan] if not daily_limit else []
+        retried_calls = 0
+        recovered_before = len(generated_tests)
+        for item in pending:
+            if retried_calls >= MAX_RETRY_CALLS:
+                break
+            retried_calls += 1
+            error = yield from run_batch(f"reenvio do cenario {retried_calls} de {min(len(pending), MAX_RETRY_CALLS)}", [item], total_batches)
+            if error is not None:
+                rate_limited = rate_limited or is_rate_limit_error(error)
+                if is_daily_limit_error(error):
+                    daily_limit = True
+                    break
+        recovered = len(generated_tests) - recovered_before
+        if failed:
+            log("geracao", "reenvio dos lotes que falharam", cenarios_pendentes=len(pending), recuperados=recovered)
+
+        planned = len(test_plan)
+        missing = max(0, planned - len([t for t in generated_tests if isinstance(t, dict)]))
+        if missing and (failed or daily_limit):
+            if daily_limit:
+                reason = "a cota diaria do plano gratuito do provedor acabou"
+            elif rate_limited:
+                reason = "o provedor atingiu o limite de uso por minuto (plano gratuito)"
+            else:
+                reason = "o modelo nao devolveu uma resposta valida"
+            notices.append(
+                f"Foram gerados {len(generated_tests)} de {planned} cenarios planejados: {reason}. "
+                "Aguarde um pouco e gere de novo para completar, ou escolha um modelo mais leve."
             )
 
         if not generated_tests and reused_tests and not test_plan:
@@ -213,12 +237,18 @@ class GenerationService:
             }
             return
         if not generated_tests:
+            if rate_limited and failed:
+                raise failed[-1][1]  # mantem a causa real (limite de uso) para a UI explicar, em vez de um erro generico
             raise RuntimeError("Nao foi possivel gerar casos de teste no lote.")
 
         yield "progress", {"stage": "rtm", "message": "Montando matriz RTM e analise de cobertura..."}
-        final_coverage = yield from self._build_coverage(
-            selected_ai, ai_settings, criteria_list, generated_tests, github_token
-        )
+        if rate_limited:
+            # Provedor no limite: poupa a chamada extra da RTM (ela so melhora o texto) e usa a cobertura calculada local.
+            final_coverage = select_coverage(None, criteria_list, generated_tests)
+        else:
+            final_coverage = yield from self._build_coverage(
+                selected_ai, ai_settings, criteria_list, generated_tests, github_token
+            )
 
         log("geracao", "RTM montada", cobertura=(final_coverage or {}).get("coverage_score"), total_cts=len(generated_tests))
         yield "progress", {"stage": "done", "message": "Geracao concluida com sucesso."}
@@ -310,7 +340,7 @@ class GenerationService:
             except BaseException as error:  # repassada ao chamador abaixo
                 outcome["error"] = error
 
-        worker = threading.Thread(target=run, daemon=True, name="ai-call")
+        worker = threading.Thread(target=run_in_current_context(run), daemon=True, name="ai-call")
         worker.start()
         started_at = time.time()
         while True:
@@ -379,7 +409,18 @@ class GenerationService:
         prompt = self._prompts.build_sprint_estimate_prompt(prepared, prepare_reference(reference))
         parsed = self._ai.json_prompt(selected_ai, ai_settings, prompt, 0.2, github_token)
         estimates = normalize_estimates(self._prompts.validate_sprint_estimate(parsed), prepared)
-        log("estimativa", "sugestao concluida", sugeridos=len(estimates))
+
+        # Modelos pequenos (Gemini/Groq free) as vezes devolvem menos itens que cards: pede so os que faltaram, uma vez.
+        done = {str(e["id"]) for e in estimates}
+        missing = [c for c in prepared if str(c["id"]) not in done]
+        if missing and estimates:
+            try:
+                retry_prompt = self._prompts.build_sprint_estimate_prompt(missing, prepare_reference(reference))
+                retry = self._ai.json_prompt(selected_ai, ai_settings, retry_prompt, 0.2, github_token)
+                estimates += normalize_estimates(self._prompts.validate_sprint_estimate(retry), missing)
+            except Exception as error:  # a parte ja estimada nao pode ser perdida
+                log("estimativa", "reenvio dos faltantes FALHOU", faltantes=len(missing), erro=str(error)[:200])
+        log("estimativa", "sugestao concluida", sugeridos=len(estimates), pedidos=len(prepared))
         return estimates
 
     def plan_run_order(self, selected_ai, ai_settings, work_item, cases, notes=None, github_token=None):
@@ -491,6 +532,10 @@ class GenerationService:
             log("geracao", "CONCLUIDA", cts=len(processed.get("test_cases") or []), duracao=_elapsed(started_at))
             yield {"type": "result", "data": processed}
         except Exception as error:
+            if is_rate_limit_error(error):
+                # O fallback legado e mais uma chamada ao mesmo provedor no limite: so repetiria o erro.
+                yield self._error_event(selected_ai, error)
+                return
             try:
                 log(
                     "geracao",

@@ -5,7 +5,12 @@ Implementa a porta AiGateway (application/ports.py). Gemini/Groq usam a API key 
 """
 from ...shared.json_utils import parse_json_loosely
 from .providers import gemini, groq
-from .skills_prompt import with_skills
+from .skills_prompt import FREE_PLAN_SKILLS_CHARS, with_skills
+
+
+def _skills_budget(selected_ai):
+    """Gemini/Groq (planos gratuitos limitados) recebem skills com teto de tamanho; o Copilot segue sem corte."""
+    return None if selected_ai == "copilot" else FREE_PLAN_SKILLS_CHARS
 
 
 class ProviderAiGateway:
@@ -15,7 +20,7 @@ class ProviderAiGateway:
     def json_prompt(self, selected_ai, ai_settings, prompt, temperature=0.2, github_token=None):
         ai_settings = ai_settings or {}
         skills = ai_settings.get("skills")
-        prompt = with_skills(prompt, skills)
+        prompt = with_skills(prompt, skills, _skills_budget(selected_ai))
 
         if selected_ai == "groq":
             return groq.groq_json_prompt(prompt, ai_settings.get("groqKey"), ai_settings.get("groqModel"), temperature)
@@ -86,7 +91,7 @@ class ProviderAiGateway:
     def text_prompt(self, selected_ai, ai_settings, prompt, temperature=0.3, github_token=None):
         ai_settings = ai_settings or {}
         skills = ai_settings.get("skills")
-        prompt = with_skills(prompt, skills)
+        prompt = with_skills(prompt, skills, _skills_budget(selected_ai))
 
         if selected_ai == "groq":
             return groq.groq_text_prompt(prompt, ai_settings.get("groqKey"), ai_settings.get("groqModel"), temperature)

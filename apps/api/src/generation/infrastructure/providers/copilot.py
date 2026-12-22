@@ -14,6 +14,7 @@ import time
 import requests
 
 from ....shared.clock import now_iso
+from ....shared.usage_meter import record_usage
 
 GITHUB_COPILOT_TOKEN_URL = "https://api.github.com/copilot_internal/v2/token"
 GITHUB_COPILOT_CHAT_URL = "https://api.githubcopilot.com/chat/completions"
@@ -230,7 +231,10 @@ def send_prompt_to_copilot(prompt, github_token=None, preferred_model=None):
                 if not response.ok:
                     raise RuntimeError(f"HTTP {response.status_code}: {response.text[:300]}")
 
-                content = _extract_assistant_content(response.json())
+                payload = response.json()
+                usage = payload.get("usage") or {}
+                record_usage("copilot", payload.get("model") or model, usage.get("prompt_tokens"), usage.get("completion_tokens"))
+                content = _extract_assistant_content(payload)
                 if not content:
                     raise RuntimeError("Copilot retornou resposta vazia.")
 
