@@ -23,6 +23,10 @@ Execute dentro de `apps/extension/`.
 | `npm run lint` | ESLint (flat config em `eslint.config.js`), inclui regras de dependencia entre camadas |
 | `npm test` | Testes do dominio com o runner nativo `node --test` (offline, sem dependencias extras) |
 
+## Exportar e importar CTs em JSON
+
+No gerador, `Exportar JSON`/`Copiar JSON` (cabeçalho dos cenários) e `Importar CTs (JSON)` (abaixo de "Gerar") trocam casos de teste por arquivo, no estilo de uma collection do Postman: dá para pedir a uma IA que escreva o JSON e só editar no gerador. Formato, campos opcionais e um prompt pronto em [`docs/TESTCASES_JSON.md`](../../docs/TESTCASES_JSON.md). Lógica pura em `src/domain/testCaseExchange.js` (testada); UI em `src/presentation/content/scenarios/exchange.js`.
+
 ## Como carregar no Chrome
 
 1. `npm run build`.
@@ -141,3 +145,14 @@ requisicao para o backend. Somente o provedor Copilot exige sessao GitHub OAuth.
   na aba atual (`Emulation.setDeviceMetricsOverride`), sem depender do gerenciador de janelas. É anexada apenas ao clicar
   em um preset e removida em **Restaurar**; enquanto ativa, o Chrome mostra a faixa "depurando este navegador".
   Nenhum dado da página é lido por essa API. Implementação em `src/infrastructure/browser/emulation.js`.
+
+
+## QualiFlow Hub (app desktop)
+
+A extensão pode se conectar ao QualiFlow Hub (`apps/desktop`) por uma ponte local: Configurações > **QualiFlow Hub** (pareamento por código), botão
+**Enviar ao Hub** no modal do card e sincronização: ao parear, a extensão envia ao Hub configurações, chaves de IA, PAT e logins (o Hub nunca os devolve). Código: `domain/hubBridge.js`, `application/hubBridge.js`,
+`infrastructure/hub/hubClient.js`, `entrypoints/background/handlers/hub.js`. Protocolo e defesas: [`docs/BRIDGE.md`](../../docs/BRIDGE.md).
+
+Uso das IAs: `domain/aiUsage.js` estima tokens e requisições de cada chamada de IA ao backend (instrumentadas em `infrastructure/backend/client.js`) e
+`infrastructure/usage/usageLog.js` guarda a fila local; quando pareada, a extensão envia esses números ao Hub (ver "Uso das IAs" em `apps/desktop/README.md`).
+Nenhum texto, chave ou token entra nos eventos.

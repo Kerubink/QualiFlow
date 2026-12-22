@@ -1,0 +1,26 @@
+{
+  "name": "qualiflow-desktop",
+  "productName": "QualiFlow Hub",
+  "version": "0.1.0",
+  "description": "QualiFlow Hub: mesa de trabalho de QA para Linux e Windows, complemento da extensao QualiFlow.",
+  "private": true,
+  "type": "module",
+  "main": "src/main/main.js",
+  "author": "QualiFlow",
+  "desktopName": "qualiflow-hub.desktop",
+  "license": "UNLICENSED",
+  "scripts": {
+    "sync-tokens": "node scripts/sync-tokens.mjs",
+    "start": "npm run sync-tokens && electron .",
+    "test": "node --test \"tests/**/*.test.js\"",
+    "dist:linux": "npm run sync-tokens && electron-builder --linux",
+    "dist:win": "npm run sync-tokens && electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.0.0"
+  },
+  "allowScripts": {
+    "electron@45.7.0": true
+  }
+}

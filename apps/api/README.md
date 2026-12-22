@@ -115,6 +115,42 @@ ultima precisa ser do QA, ate 14 sao usadas) e devolve `{ success, reply }` com 
 conversa: o cliente reenvia o contexto a cada mensagem. O prompt (`prompts/system/runner_assistant.j2`) manda so aconselhar,
 nao inventar dados fora do contexto e usar dados ficticios; `400 INVALID_BODY` para historico invalido.
 
+### Planos gratuitos (Gemini e Groq)
+
+Os planos gratuitos limitam requisicoes e tokens **por minuto** (e por dia). A geracao faz varias chamadas seguidas
+(decomposicao, um lote a cada 3 CTs, RTM), entao antes um lote que batia no limite era descartado em silencio e sobravam
+poucos CTs. Agora:
+
+- **Espera e repete** (`providers/common.py`, `post_with_retry`): em `429`/`5xx` o backend espera o tempo que o proprio
+  provedor pede (`Retry-After`, `retryDelay` do Gemini, "try again in Xs" do Groq) e tenta de novo, ate 4 tentativas e
+  60 s por espera. Cota **diaria** (Gemini `PerDay`, Groq RPD/TPD) nao e repetida.
+- **Reenvia lotes que falharam**, um CT por chamada (resposta curta), no maximo 6 chamadas extras por geracao.
+- **Avisa o que faltou**: o `result` traz `notices` ("Foram gerados 3 de 9 cenarios planejados: o provedor atingiu o
+  limite de uso por minuto..."), que a extensao e o Hub mostram junto dos CTs. Se nada foi gerado por limite de uso, o
+  erro e `AI_RATE_LIMIT` (HTTP 429) com mensagem clara, sem o fallback legado.
+- No limite, a chamada de RTM por IA e pulada (usa a cobertura calculada localmente) e, com a cota do dia esgotada, a
+  geracao para na hora.
+- **Skills com teto**: para Gemini/Groq as skills do QA entram no prompt como texto em toda chamada; agora o total e limitado
+  a 6000 caracteres (`FREE_PLAN_SKILLS_CHARS`, as mais relevantes primeiro, a ultima cortada). O Copilot nao tem corte.
+- Gemini 2.5 Flash/Flash-Lite roda com `thinkingBudget: 0` (o "pensamento" gasta saida e cota e podia cortar o JSON).
+
+### Uso real das IAs (`usage`)
+
+As rotas que chamam IA (`/api/scenarios/generate|adapt`, `/api/coverage/evaluate`, `/api/assistant/chat`, `/api/agent/step`, `/api/run/plan`, `/api/failures/draft`, `/api/estimates/suggest`, `/api/deploy/*`, `/api/copilot/evaluate`)
+devolvem, quando alguma chamada foi medida, o campo ADITIVO `usage` (clientes antigos o ignoram):
+
+```json
+{ "measured": true, "requests": 5, "inputTokens": 18234, "outputTokens": 2210,
+  "models": [{ "provider": "copilot", "model": "claude-sonnet-4.5", "requests": 5, "inputTokens": 18234, "outputTokens": 2210, "nanoAiu": 3500000 }],
+  "nanoAiu": 3500000,
+  "copilotQuota": { "name": "premium_interactions", "entitlement": 300, "used": 42, "remainingPercentage": 86.0, "unlimited": false, "overage": 0.0, "resetDate": "2026-12-31T00:00:00+00:00" } }
+```
+
+- Em JSON comum, `usage` fica ao lado de `success`. No streaming NDJSON (`generate`/`adapt`) vai no evento `result`, ao lado de `data` (nao dentro dele).
+- Gemini: `usageMetadata` (tokens de "pensamento" contam como saida). Groq e Copilot http-direct: `usage` da resposta. Copilot via SDK: evento `assistant.usage` (tokens, `totalNanoAiu` e cota da conta).
+- `copilotQuota` vem de campos internos do SDK (`_quota_snapshots`) e e opcional: se o SDK mudar ou a conta nao informar, o campo some. `nanoAiu` e o custo medido pelo Copilot (1 AIU = 1e9 nano); nao convertemos para dinheiro.
+- Nada e persistido nem logado: o medidor (`src/shared/usage_meter.py`) vive so durante a requisicao e guarda apenas numeros e o nome do modelo. Threads de IA herdam o medidor (`run_in_current_context`).
+
 ### Agente de execucao de testes (`/api/agent/*`)
 
 `POST /api/run/plan` (`selectedAi`, `workItem`, `cases` ate 60 com `id`, `title`, `steps`, `notes` opcional, `aiSettings`) devolve `plan` (`summary`, `strategy`, `order` com `id`, `group`, `route`, `reason`, `risk`, `resetState`, e `groups`): a ordem produtiva dos CTs agrupados por modulo/tela. A IA so sugere; `generation/domain/run_plan.py` garante que todo CT apareca uma unica vez e que os grupos fiquem contiguos. Nao grava nada no board.

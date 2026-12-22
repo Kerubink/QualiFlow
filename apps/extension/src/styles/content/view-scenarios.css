@@ -117,3 +117,8 @@
 .qualiflow-gen-image img { width: 100%; height: 100%; object-fit: cover; }
 .qualiflow-gen-image-x { position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; padding: 0; line-height: 16px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.7); color: #fff; cursor: pointer; }
 .qualiflow-gen-images-hint { margin: var(--qf-space-1) 0 0; font-size: var(--qf-text-2xs); color: var(--qf-text-muted); }
+
+/* Importar CTs (JSON) */
+.qualiflow-import-panel { display: grid; gap: var(--qf-space-2); margin-top: var(--qf-space-2); padding: var(--qf-space-3); border: 1px solid var(--qf-border); border-radius: var(--qf-radius-md); background: var(--qf-surface-raised); }
+.qualiflow-import-panel textarea { font-family: var(--qf-font-mono, ui-monospace, monospace); font-size: var(--qf-text-xs); min-height: 120px; resize: vertical; }
+.qualiflow-import-panel p { margin: 0; color: var(--qf-text-muted); }

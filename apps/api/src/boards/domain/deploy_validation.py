@@ -167,7 +167,8 @@ def extract_qa_responsibles(tags):
         {'name': 'Nicoly', 'match': ['nicoly', 'nic']},
         {'name': 'Camila', 'match': ['camila']},
         {'name': 'Aline', 'match': ['aline']},
-        {'name': 'Bruno', 'match': ['bruno', 'brunao']}
+        {'name': 'Bruno', 'match': ['bruno', 'brunao']},
+        {'name': 'Vitor', 'match': ['vitor']}
     ]
 
     normalized_tags = [normalize_text(tag) for tag in (tags or [])]

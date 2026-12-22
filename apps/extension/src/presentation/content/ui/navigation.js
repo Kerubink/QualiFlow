@@ -236,6 +236,7 @@ export function openModal(page = 'generator') {
         if (metaEl) metaEl.textContent = `Tipo: ${state.currentWorkItemData.type} | Tags: ${state.currentWorkItemData.tags || 'Nenhuma'} `;
 
         showSection('qualiflow-context-area');
+        wireSendToHub();
         // Aquece a lista de tags do board (o Azure e lento) para o editor de cenarios.
         preloadBoardTags();
 
@@ -249,4 +250,19 @@ export function openModal(page = 'generator') {
             document.getElementById('qualiflow-eval-container').classList.add('qualiflow-hidden');
         }
     });
+}
+
+// Botao "Enviar ao Hub": manda o card carregado ao app desktop (a ponte so existe se a extensao estiver pareada).
+function wireSendToHub() {
+    const btn = safeGetElement('qualiflow-send-hub');
+    if (!btn) return;
+    btn.onclick = () => {
+        const original = 'Enviar ao Hub';
+        btn.disabled = true;
+        sendRuntimeMessage({ action: RuntimeActions.HUB_SEND_CARD, card: state.currentWorkItemData, provider: detectBoardProvider() }, (response) => {
+            btn.disabled = false;
+            btn.textContent = response?.success ? 'Enviado ✓' : (response?.error || 'Falha ao enviar');
+            setTimeout(() => { btn.textContent = original; }, 3500);
+        });
+    };
 }

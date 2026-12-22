@@ -2,7 +2,8 @@
 import requests
 
 from ....shared.json_utils import parse_json_loosely
-from .common import require_key
+from ....shared.usage_meter import record_usage
+from .common import post_with_retry, require_key
 
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 
@@ -28,11 +29,27 @@ def fetch_gemini_models(gemini_key):
     )
 
 
+def _is_thinking_optional(model):
+    """2.5 Flash/Flash-Lite aceitam thinkingBudget=0; o Pro nao (e modelos antigos recusam o campo)."""
+    name = (model or "").lower()
+    return "2.5" in name and "flash" in name
+
+
+def _record_gemini_usage(result, model):
+    usage = result.get("usageMetadata") or {}
+    # Tokens de "pensamento" tambem sao cobrados como saida.
+    output = (usage.get("candidatesTokenCount") or 0) + (usage.get("thoughtsTokenCount") or 0)
+    record_usage("gemini", model, usage.get("promptTokenCount"), output)
+
+
 def gemini_json_prompt(prompt, gemini_key, model=None, temperature=0.2, response_schema=None, images=None):
     key = require_key(gemini_key, "Gemini")
     model = model or DEFAULT_GEMINI_MODEL
 
     generation_config = {"temperature": temperature, "responseMimeType": "application/json"}
+    if _is_thinking_optional(model):
+        # O "pensamento" do 2.5 Flash gasta saida e cota do plano gratuito e pode cortar o JSON; para gerar CTs nao compensa.
+        generation_config["thinkingConfig"] = {"thinkingBudget": 0}
     if response_schema:
         generation_config["responseSchema"] = response_schema
 
@@ -41,7 +58,8 @@ def gemini_json_prompt(prompt, gemini_key, model=None, temperature=0.2, response
         parts.append({"inline_data": {"mime_type": image["mimeType"], "data": image["data"]}})
     payload = {"contents": [{"parts": parts}], "generationConfig": generation_config}
 
-    response = requests.post(
+    response = post_with_retry(
+        "Gemini",
         f"{GEMINI_BASE_URL}/models/{model}:generateContent",
         params={"key": key},
         json=payload,
@@ -52,6 +70,7 @@ def gemini_json_prompt(prompt, gemini_key, model=None, temperature=0.2, response
         raise RuntimeError(f"Gemini Error: {response.text}")
 
     result = response.json()
+    _record_gemini_usage(result, model)
     raw_text = (
         (result.get("candidates") or [{}])[0].get("content", {}).get("parts", [{}])[0].get("text", "")
     )
@@ -64,7 +83,8 @@ def gemini_text_prompt(prompt, gemini_key, model=None, temperature=0.3):
 
     payload = {"contents": [{"parts": [{"text": str(prompt or "")}]}], "generationConfig": {"temperature": temperature}}
 
-    response = requests.post(
+    response = post_with_retry(
+        "Gemini",
         f"{GEMINI_BASE_URL}/models/{model}:generateContent",
         params={"key": key},
         json=payload,
@@ -75,4 +95,5 @@ def gemini_text_prompt(prompt, gemini_key, model=None, temperature=0.3):
         raise RuntimeError(f"Gemini Error: {response.text}")
 
     result = response.json()
+    _record_gemini_usage(result, model)
     return (result.get("candidates") or [{}])[0].get("content", {}).get("parts", [{}])[0].get("text", "")

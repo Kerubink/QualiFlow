@@ -17,10 +17,11 @@ QualiFlow e uma extensao de navegador para Azure DevOps e Jira que ajuda equipes
 - salvar casos de teste nos boards;
 - exibir a matriz de rastreabilidade de requisitos (RTM).
 
-O repositorio e um monorepo pequeno com dois aplicativos independentes:
+O repositorio e um monorepo pequeno com tres aplicativos independentes:
 
 - `apps/api`: backend Flask/Python, dono da integracao com IA, OAuth, orquestracao e APIs de boards.
 - `apps/extension`: extensao Chrome baseada em Vite + CRXJS, dona da UI, estado do fluxo e comunicacao com o backend.
+- `apps/desktop`: QualiFlow Hub, app Electron (Linux/Windows) que complementa a extensao; mesma regra backend-first (so fala com o backend QualiFlow). Veja `apps/desktop/README.md`. Testes: `cd apps/desktop && npm test`.
 
 A documentacao funcional canonica do gerador esta em `docs/DOCUMENTACAO.md`.
 
@@ -248,6 +249,7 @@ As funcoes de prompt devem continuar produzindo JSON completo quando esse for o 
 - Mantenha a chave de persistencia local `qualiflowSavedSessions` compativel com sessoes existentes.
 - Valores editaveis e parametros `@campo` devem continuar sendo normalizados antes do salvamento.
 - Nao persista PAT do Azure, email/API token do Jira ou API keys do backend como novo mecanismo de autenticacao.
+- A ponte com o QualiFlow Hub (`docs/BRIDGE.md`) e so local (loopback). A extensao envia ao Hub, so apos o pareamento, a lista fixa de segredos (`SECRET_SYNC_KEYS`); o Hub nunca devolve segredos. Nao amplie essa lista nem faca o Hub devolver segredos sem o usuario pedir.
 - Preserve os host permissions do `manifest.json` ao alterar a extensao; mudanças de permissao precisam de justificativa.
 - Nao edite diretamente `dist/`; gere-o com Vite.
 

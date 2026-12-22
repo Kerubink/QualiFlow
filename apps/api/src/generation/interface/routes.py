@@ -7,6 +7,8 @@ from ...auth.interface.middleware import github_session_or_error
 from ...shared import progress_store
 from ...shared.log import log
 from ...shared.interface.responses import error_response, is_development
+from ...shared.interface.usage_hooks import register_usage_meter
+from ...shared.usage_meter import current_meter, use_meter
 from ..container import agent_service, generation_service
 from ..domain.ai_providers import normalize_selected_ai
 from ..domain.agent_step import prepare_skills
@@ -15,6 +17,7 @@ from ..domain.errors import classify_ai_error
 from ..domain.failure_report import normalize_kind
 
 scenario_routes = Blueprint("scenario_routes", __name__)
+register_usage_meter(scenario_routes)
 
 
 def _resolve_github_token(selected_ai):
@@ -74,8 +77,20 @@ def _to_ndjson(event):
 _STREAM_PADDING = _ndjson_line({"type": "padding", "data": " " * 1100})
 
 
+def _with_usage(event, meter):
+    """Acrescenta `usage` (uso real das IAs medido na requisicao) ao evento `result`, ao lado de `data`."""
+    if event.get("type") != "result" or meter is None:
+        return event
+    summary = meter.summary()
+    return {**event, "usage": summary} if summary else event
+
+
 def _ndjson_response(events, progress_id=None):
+    meter = current_meter()
+
     def generate():
+        if meter is not None:
+            use_meter(meter)  # o gerador roda depois da view: reativa o medidor desta requisicao
         yield _STREAM_PADDING
         seq = 0
         try:
@@ -86,7 +101,7 @@ def _ndjson_response(events, progress_id=None):
                     event = {**event, "seq": seq}
                     if progress_id:
                         progress_store.append(progress_id, event)
-                yield _to_ndjson(event)
+                yield _to_ndjson(_with_usage(event, meter))
         finally:
             if progress_id:
                 progress_store.finish(progress_id)

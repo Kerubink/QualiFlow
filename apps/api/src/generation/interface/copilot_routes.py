@@ -4,11 +4,13 @@ from flask import Blueprint, jsonify, request
 from ...auth.interface.middleware import require_auth_session
 from ...shared.clock import now_iso
 from ...shared.interface.responses import error_response, is_development, set_metric_error_code
+from ...shared.interface.usage_hooks import register_usage_meter
 from ..container import copilot_service
 from ..domain.agent_step import prepare_skills
 from ..domain.errors import classify_copilot_error
 
 copilot_routes = Blueprint("copilot_routes", __name__)
+register_usage_meter(copilot_routes)
 
 
 def _invalid_body(message):

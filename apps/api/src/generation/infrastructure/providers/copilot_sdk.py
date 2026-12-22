@@ -16,6 +16,7 @@ import threading
 import time
 
 from ....shared.clock import now_iso
+from ....shared.usage_meter import current_meter
 from .agent_skills import skills_directory
 from .copilot import (
     CopilotAuthError,
@@ -94,6 +95,59 @@ def _redact(text, token):
     return (text or "").replace(token, "<token>") if token else (text or "")
 
 
+def _quota_from_snapshots(snapshots):
+    """Cota de requisicoes premium da conta (campos internos do SDK: lidos com cuidado, sem quebrar se mudarem)."""
+    if not isinstance(snapshots, dict) or not snapshots:
+        return None
+    name = next((key for key in snapshots if "premium" in str(key).lower()), next(iter(snapshots)))
+    snap = snapshots[name]
+
+    def field(*names):
+        for attr in names:
+            value = getattr(snap, attr, None)
+            if value is not None:
+                return value
+        return None
+
+    reset = field("_reset_date", "reset_date")
+    quota = {
+        "entitlement": field("_entitlement_requests", "entitlement_requests"),
+        "used": field("_used_requests", "used_requests"),
+        "remainingPercentage": field("_remaining_percentage", "remaining_percentage"),
+        "unlimited": field("_is_unlimited_entitlement", "is_unlimited_entitlement"),
+        "overage": field("_overage", "overage"),
+        "resetDate": reset.isoformat() if hasattr(reset, "isoformat") else (str(reset) if reset else None),
+    }
+    quota = {key: value for key, value in quota.items() if value is not None}
+    return {"name": str(name)[:40], **quota} if quota else None
+
+
+def _usage_listener(meter):
+    """Ouvinte do evento `assistant.usage` do SDK: registra tokens, custo (AIU) e cota reais de cada chamada ao modelo.
+    Recebe o medidor ja capturado porque o evento pode chegar fora do contexto da requisicao."""
+
+    def handler(event):
+        try:
+            event_type = getattr(event, "type", None)
+            if getattr(event_type, "value", event_type) != "assistant.usage":
+                return
+            data = getattr(event, "data", None)
+            copilot_usage = getattr(data, "copilot_usage", None)
+            snapshots = getattr(data, "_quota_snapshots", None) or getattr(data, "quota_snapshots", None)
+            meter.add(
+                "copilot",
+                getattr(data, "model", None),
+                getattr(data, "input_tokens", None),
+                getattr(data, "output_tokens", None),
+                nano_aiu=getattr(copilot_usage, "total_nano_aiu", None),
+                quota=_quota_from_snapshots(snapshots),
+            )
+        except Exception:
+            pass  # medir nunca pode derrubar a chamada
+
+    return handler
+
+
 def _blob_attachments(images):
     """Capturas de tela ({mimeType, data base64}) como anexos blob do SDK."""
     return [
@@ -121,6 +175,9 @@ async def _ask(github_token, prompt, model, timeout_s, images=None, skills_dir=N
             options["skill_directories"] = [skills_dir]
             options["enable_skills"] = True
         session = await client.create_session(**options)
+        meter = current_meter()
+        if meter is not None:
+            session.on(_usage_listener(meter))
         try:
             attachments = _blob_attachments(images)
             if attachments:

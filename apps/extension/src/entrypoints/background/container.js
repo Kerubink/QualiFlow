@@ -12,6 +12,7 @@ import * as deployAi from '../../infrastructure/ai/deployValidation.js';
 import * as agent from '../../infrastructure/ai/agent.js';
 import * as scenarioGateway from '../../infrastructure/ai/scenarioGateway.js';
 import * as authClient from '../../infrastructure/backend/authClient.js';
+import * as hub from '../../infrastructure/hub/hubClient.js';
 import { sendSupportStatusWebhook } from '../../infrastructure/backend/supportWebhook.js';
 import { keepServiceWorkerAlive, sendMessageToTab } from '../../infrastructure/browser/runtimeMessaging.js';
 import { getLocalStorage, setLocalStorage } from '../../infrastructure/browser/storage.js';
@@ -20,6 +21,8 @@ import { emulateViewport } from '../../infrastructure/browser/emulation.js';
 import { injectPageProbe } from '../../infrastructure/browser/pageProbe.js';
 import { getSettings, saveSettings } from '../../infrastructure/persistence/settingsRepository.js';
 import { createSupportMonitor } from '../../application/supportMonitor.js';
+import { takePendingUsage, restoreUsage } from '../../infrastructure/usage/usageLog.js';
+import { createHubPoller } from '../../application/hubBridge.js';
 
 export function createContainer() {
     const ai = { ...gemini, ...groq, ...copilot, ...failureDraft, ...estimateSuggest, ...assistant, ...deployAi, ...agent };
@@ -32,6 +35,9 @@ export function createContainer() {
         ai,
         scenarioGateway,
         authClient,
+        hub,
+        usageLog: { take: takePendingUsage, restore: restoreUsage },
+        storage: { get: getLocalStorage, set: setLocalStorage },
         openTab,
         captureActiveTab,
         emulateViewport,
@@ -47,5 +53,7 @@ export function createContainer() {
         sendWebhook: sendSupportStatusWebhook
     });
 
-    return { deps, supportMonitor };
+    const hubPoller = createHubPoller(deps);
+
+    return { deps, supportMonitor, hubPoller };
 }

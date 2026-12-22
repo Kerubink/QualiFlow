@@ -157,7 +157,7 @@ def test_evaluate_coverage_uses_evaluation_prompt():
     assert ai.prompts == [prompts.build_qa_evaluation_prompt(card_with_tests)]
 
 
-def test_orchestrate_scenario_generation_survives_single_batch_failure():
+def test_orchestrate_scenario_generation_recovers_single_batch_failure():
     """Regressao: uma falha em UM lote nao pode descartar os casos de teste ja gerados pelos
     outros lotes -- antes, isso derrubava a geracao inteira e caia no fallback legado
     (single-shot, sem decomposicao), que tende a gerar bem menos casos de teste."""
@@ -192,9 +192,11 @@ def test_orchestrate_scenario_generation_survives_single_batch_failure():
     )
     results = [payload for kind, payload in events if kind == "result"]
 
-    assert batch_calls["count"] == 2  # dois lotes de 3 (chunk_size=3) para 6 itens de test_plan
+    # dois lotes de 3 (chunk_size=3) + 3 reenvios individuais dos CTs do lote que falhou
+    assert batch_calls["count"] == 5
     assert len(results) == 1
-    assert results[0]["total_tests"] == 3  # so o segundo lote (3 itens) sobreviveu
+    assert results[0]["total_tests"] == 6  # o lote que falhou foi recuperado, sem perder os outros
+    assert "notices" not in results[0]
 
 
 def test_stream_generation_falls_back_to_legacy_and_emits_ndjson_events():

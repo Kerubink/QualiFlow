@@ -2,7 +2,8 @@
 import requests
 
 from ....shared.json_utils import parse_json_loosely
-from .common import require_key
+from ....shared.usage_meter import record_usage
+from .common import post_with_retry, require_key
 
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 
@@ -23,6 +24,11 @@ def fetch_groq_models(groq_key):
     return sorted(id_ for id_ in ids if "whisper" not in id_ and "tool-use" not in id_)
 
 
+def _record_groq_usage(result, model):
+    usage = result.get("usage") or {}
+    record_usage("groq", result.get("model") or model, usage.get("prompt_tokens"), usage.get("completion_tokens"))
+
+
 def groq_json_prompt(prompt, groq_key, model=None, temperature=0.2, system_prompt=None):
     key = require_key(groq_key, "Groq")
     model = model or DEFAULT_GROQ_MODEL
@@ -38,7 +44,8 @@ def groq_json_prompt(prompt, groq_key, model=None, temperature=0.2, system_promp
         "response_format": {"type": "json_object"},
     }
 
-    response = requests.post(
+    response = post_with_retry(
+        "Groq",
         f"{GROQ_BASE_URL}/chat/completions",
         headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
         json=payload,
@@ -49,6 +56,7 @@ def groq_json_prompt(prompt, groq_key, model=None, temperature=0.2, system_promp
         raise RuntimeError(f"Groq Error: {response.status_code}: {response.text}")
 
     result = response.json()
+    _record_groq_usage(result, model)
     content = (result.get("choices") or [{}])[0].get("message", {}).get("content", "")
     return parse_json_loosely(content)
 
@@ -67,7 +75,8 @@ def groq_text_prompt(prompt, groq_key, model=None, temperature=0.3, system_promp
         "temperature": temperature,
     }
 
-    response = requests.post(
+    response = post_with_retry(
+        "Groq",
         f"{GROQ_BASE_URL}/chat/completions",
         headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
         json=payload,
@@ -78,4 +87,5 @@ def groq_text_prompt(prompt, groq_key, model=None, temperature=0.3, system_promp
         raise RuntimeError(f"Groq Error: {response.status_code}: {response.text}")
 
     result = response.json()
+    _record_groq_usage(result, model)
     return (result.get("choices") or [{}])[0].get("message", {}).get("content", "")

@@ -22,6 +22,7 @@ export const MODAL_HTML = `    <nav class="qualiflow-rail" aria-label="Navegaç�
                             <span class="qualiflow-eyebrow">Work item</span>
                             <h3 id="qualiflow-wi-title"></h3>
                             <p class="qualiflow-wi-meta" id="qualiflow-wi-meta"></p>
+                            <button type="button" id="qualiflow-send-hub" class="qualiflow-btn-inline qualiflow-btn-sm" title="Envia este card ao aplicativo QualiFlow Hub (precisa estar pareado em Configurações > QualiFlow Hub)">Enviar ao Hub</button>
                         </div>
  
                         <section class="qualiflow-panel">
@@ -116,6 +117,24 @@ export const MODAL_HTML = `    <nav class="qualiflow-rail" aria-label="Navegaç�
  
                         <button id="btn-generate" class="qualiflow-btn qualiflow-btn-primary"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z"></path></svg> Gerar Cenários</button>
                         <button id="btn-copy-from-card" class="qualiflow-btn qualiflow-btn-secondary qualiflow-u-mt-2"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 10h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg> Reaproveitar CTs de Outro Card</button>
+                        <button id="btn-import-json" type="button" class="qualiflow-btn qualiflow-btn-secondary qualiflow-u-mt-2" aria-expanded="false" aria-controls="qualiflow-import-panel"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0 0l-4-4m4 4l4-4"></path></svg> Importar CTs (JSON)</button>
+                        <div id="qualiflow-import-panel" class="qualiflow-hidden qualiflow-import-panel">
+                            <p class="qualiflow-u-text-xs">Cole o JSON (ou escolha um arquivo) com os casos de teste. Aceita o arquivo exportado pelo QualiFlow ou o JSON gerado por uma IA no mesmo formato.</p>
+                            <textarea id="qualiflow-import-text" rows="7" spellcheck="false" placeholder='{ "format": "qualiflow.testcases", "version": 1, "testCases": [ ... ] }' aria-label="JSON dos casos de teste"></textarea>
+                            <div class="qualiflow-u-flex qualiflow-u-items-center qualiflow-u-wrap qualiflow-u-gap-2">
+                                <input id="qualiflow-import-file" type="file" accept=".json,application/json" class="qualiflow-hidden" aria-label="Arquivo JSON">
+                                <button id="qualiflow-import-pick" type="button" class="qualiflow-btn-inline qualiflow-btn-secondary">Escolher arquivo…</button>
+                                <label class="qualiflow-u-text-xs"><input type="radio" name="qualiflow-import-mode" value="replace" checked> Substituir os atuais</label>
+                                <label class="qualiflow-u-text-xs"><input type="radio" name="qualiflow-import-mode" value="append"> Adicionar aos atuais</label>
+                            </div>
+                            <div class="qualiflow-u-flex qualiflow-u-items-center qualiflow-u-wrap qualiflow-u-gap-2">
+                                <button id="qualiflow-import-run" type="button" class="qualiflow-btn-inline qualiflow-btn-primary">Importar</button>
+                                <button id="qualiflow-import-template-download" type="button" class="qualiflow-btn-inline qualiflow-btn-secondary" title="Baixa um JSON com as regras de escrita dos CTs e o texto do card, para preencher em qualquer chat de IA">Baixar modelo</button>
+                                <button id="qualiflow-import-template" type="button" class="qualiflow-btn-inline qualiflow-btn-secondary">Copiar modelo</button>
+                                <button id="qualiflow-import-close" type="button" class="qualiflow-btn-inline qualiflow-btn-secondary">Fechar</button>
+                            </div>
+                            <div id="qualiflow-import-status" class="qualiflow-u-text-xs" role="status" aria-live="polite"></div>
+                        </div>
                         </div>
                     </div>
                 </div>
@@ -129,6 +148,9 @@ export const MODAL_HTML = `    <nav class="qualiflow-rail" aria-label="Navegaç�
                         <h3>Cenários Gerados</h3>
                         <div class="qualiflow-u-flex qualiflow-u-items-center qualiflow-u-wrap qualiflow-u-gap-2">
                             <button id="btn-copy-auto-adjust" class="qualiflow-btn-inline qualiflow-btn-secondary qualiflow-hidden"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"></path></svg> Ajustes Automáticos</button>
+                            <span id="qualiflow-exchange-feedback" class="qualiflow-hidden qualiflow-u-success qualiflow-u-text-xs qualiflow-u-semibold" role="status"></span>
+                            <button id="btn-export-json" type="button" class="qualiflow-btn-inline qualiflow-btn-secondary" title="Baixar os CTs como arquivo JSON">Exportar JSON</button>
+                            <button id="btn-copy-json" type="button" class="qualiflow-btn-inline qualiflow-btn-secondary" title="Copiar os CTs como JSON">Copiar JSON</button>
                             <span id="save-local-feedback" class="qualiflow-hidden qualiflow-u-success qualiflow-u-text-xs qualiflow-u-semibold" role="status">✔ Salvo</span>
                             <button id="btn-save-local" class="qualiflow-btn-inline qualiflow-btn-secondary"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path></svg> Salvar Localmente</button>
                             <button id="btn-save" class="qualiflow-btn-inline qualiflow-btn-success"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 3.75V16.5L12 14.25 7.5 16.5V3.75m9 0H18A2.25 2.25 0 0120.25 6v12A2.25 2.25 0 0118 20.25H6A2.25 2.25 0 013.75 18V6A2.25 2.25 0 016 3.75h1.5m9 0h-9"></path></svg> Salvar no Board</button>
@@ -181,6 +203,7 @@ export const MODAL_HTML = `    <nav class="qualiflow-rail" aria-label="Navegaç�
                     <li data-target="qualiflow-tab-board" class="qualiflow-settings-nav-item" role="tab" tabindex="-1" aria-selected="false">Plataforma (Board)</li>
                     <li data-target="qualiflow-tab-ai" class="qualiflow-settings-nav-item" role="tab" tabindex="-1" aria-selected="false">Integrações de IA</li>
                     <li data-target="qualiflow-tab-runner" class="qualiflow-settings-nav-item" role="tab" tabindex="-1" aria-selected="false">Test Runner (URLs)</li>
+                    <li data-target="qualiflow-tab-hub" class="qualiflow-settings-nav-item" role="tab" tabindex="-1" aria-selected="false">QualiFlow Hub</li>
                 </ul>
             </div>
             
@@ -386,6 +409,35 @@ export const MODAL_HTML = `    <nav class="qualiflow-rail" aria-label="Navegaç�
                         </div>
                         <h4 class="qualiflow-ui-settings-card-title qualiflow-u-mt-5" id="qualiflow-skill-list-title">Skills instaladas</h4>
                         <ul id="qualiflow-skill-list" class="qualiflow-skill-list" aria-labelledby="qualiflow-skill-list-title"></ul>
+                    </div>
+                </div>
+
+                <!-- HUB -->
+                <div id="qualiflow-tab-hub" class="qualiflow-tab-pane qualiflow-hidden">
+                    <h3 class="qualiflow-ui-settings-heading">QualiFlow Hub</h3>
+                    <p class="qualiflow-u-muted qualiflow-u-text-sm qualiflow-u-mb-5">Conecte a extensão ao aplicativo desktop (só neste computador). Ao parear, a extensão envia ao Hub as configurações, chaves de IA, PAT e logins (só neste computador); o Hub nunca os devolve.</p>
+                    <div class="qualiflow-ui-settings-card">
+                        <h4 class="qualiflow-ui-settings-card-title">Conexão</h4>
+                        <p id="ui-hub-status" class="qualiflow-u-muted qualiflow-u-text-sm" role="status" aria-live="polite">Verificando…</p>
+                        <div class="qualiflow-ui-settings-row">
+                            <div class="qualiflow-ui-col-1">
+                                <label class="qualiflow-field-label" for="ui-hub-url">Endereço do Hub</label>
+                                <input type="text" id="ui-hub-url" class="qualiflow-input-edit" placeholder="http://127.0.0.1:47615" autocomplete="off">
+                            </div>
+                            <div class="qualiflow-ui-col-2">
+                                <label class="qualiflow-field-label" for="ui-hub-code">Código de pareamento</label>
+                                <input type="text" id="ui-hub-code" class="qualiflow-input-edit" inputmode="numeric" maxlength="12" placeholder="No Hub: Configurações &gt; Gerar código" autocomplete="off">
+                            </div>
+                        </div>
+                        <button type="button" id="ui-hub-pair" class="qualiflow-btn-inline qualiflow-btn-primary">Parear</button>
+                        <button type="button" id="ui-hub-unpair" class="qualiflow-btn-inline">Desparear</button>
+                        <button type="button" id="ui-hub-refresh" class="qualiflow-btn-inline">Atualizar status</button>
+                    </div>
+                    <div class="qualiflow-ui-settings-card">
+                        <h4 class="qualiflow-ui-settings-card-title">Sincronizar configurações</h4>
+                        <p class="qualiflow-u-muted qualiflow-u-text-sm">Importar traz do Hub só as configurações (sem chaves). Enviar leva também chaves de IA, PAT e logins.</p>
+                        <button type="button" id="ui-hub-pull" class="qualiflow-btn-inline">Importar do Hub</button>
+                        <button type="button" id="ui-hub-push" class="qualiflow-btn-inline">Enviar ao Hub</button>
                     </div>
                 </div>
 

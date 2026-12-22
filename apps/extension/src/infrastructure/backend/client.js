@@ -3,6 +3,7 @@
 
 import { normalizeBackendUrl } from "../../domain/backendUrl.js";
 import { selectEnabledSkills } from "../../domain/agentSkills.js";
+import { recordAiUsage } from "../usage/usageLog.js";
 
 export function getBackendUrl(settings) {
 	return normalizeBackendUrl(settings?.copilotBackendUrl);
@@ -63,6 +64,20 @@ export async function getJson(path, settings) {
 }
 
 export async function postJson(path, payload, settings) {
+	let result = null;
+	let failed = false;
+	try {
+		result = await postJsonRaw(path, payload, settings);
+		return result;
+	} catch (error) {
+		failed = true;
+		throw error;
+	} finally {
+		recordAiUsage({ path, payload, result, failed, usage: result?.usage });
+	}
+}
+
+async function postJsonRaw(path, payload, settings) {
 	const backendUrl = getBackendUrl(settings);
 	const response = await fetch(`${backendUrl}${path}`, {
 		method: "POST",
@@ -130,6 +145,27 @@ function startProgressPolling(backendUrl, progressId, settings, progress) {
 }
 
 export async function streamScenarios(path, payload, settings, onProgress = () => {}) {
+	let totalBatches = 0;
+	let result = null;
+	let usage = null;
+	let failed = false;
+	try {
+		result = await streamScenariosRaw(path, payload, settings, (event) => {
+			if (event?.totalBatches) totalBatches = event.totalBatches;
+			onProgress(event);
+		}, (measured) => {
+			usage = measured;
+		});
+		return result;
+	} catch (error) {
+		failed = true;
+		throw error;
+	} finally {
+		recordAiUsage({ path, payload, result, failed, totalBatches, usage });
+	}
+}
+
+async function streamScenariosRaw(path, payload, settings, onProgress = () => {}, onUsage = () => {}) {
 	const backendUrl = getBackendUrl(settings);
 	const progressId = crypto.randomUUID().replace(/-/g, "");
 	const progress = createProgressDispatcher(onProgress);
@@ -175,6 +211,7 @@ export async function streamScenarios(path, payload, settings, onProgress = () =
 						progress.dispatch(event);
 					} else if (event.type === "result") {
 						finalResult = event.data;
+						if (event.usage) onUsage(event.usage);
 					} else if (event.type === "error") {
 						finalError = event.error;
 					}

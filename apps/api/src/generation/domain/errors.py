@@ -79,11 +79,33 @@ def classify_copilot_error(error):
     }
 
 
+_RATE_LIMIT_MARKERS = ("429", "resource_exhausted", "rate_limit", "rate limit", "quota", "too many requests")
+_DAILY_MARKERS = ("perday", "per day", "(rpd)", "(tpd)", "daily")
+
+
+def is_rate_limit_error(error):
+    """Limite de uso do provedor (429 / cota). So Gemini/Groq: erros de rede ou de auth nao entram aqui."""
+    text = str(error)
+    return text.startswith(("Gemini Error", "Groq Error")) and any(marker in text.lower() for marker in _RATE_LIMIT_MARKERS)
+
+
+def is_daily_limit_error(error):
+    return is_rate_limit_error(error) and any(marker in str(error).lower() for marker in _DAILY_MARKERS)
+
+
 def classify_ai_error(selected_ai, error):
     # Falta de API key e erro de configuracao do usuario: devolve a mensagem real (sem segredo)
     # em vez do generico "Erro ao processar prompt", que escondia a causa fora do modo development.
     if str(error).startswith("API Key do ") and str(error).endswith("nao configurada."):
         return {"code": "AI_KEY_MISSING", "message": f"{error} Informe a chave nas configuracoes da extensao.", "httpStatus": 400}
+
+    if is_rate_limit_error(error):
+        provider = "Groq" if str(error).startswith("Groq") else "Gemini"
+        if is_daily_limit_error(error):
+            message = f"A cota diaria do plano gratuito do {provider} acabou. Tente amanha, troque de modelo ou use outra IA."
+        else:
+            message = f"O {provider} atingiu o limite de uso por minuto do plano gratuito. Espere cerca de 1 minuto e tente de novo, ou escolha um modelo mais leve."
+        return {"code": "AI_RATE_LIMIT", "message": message, "httpStatus": 429}
 
     normalized = classify_copilot_error(error)
     if selected_ai != "copilot" and normalized["code"] == "COPILOT_REQUEST_ERROR":
