@@ -31,6 +31,17 @@
         transform var(--qf-duration-fast) var(--qf-ease);
 }
 
+/* Aparencia padrao (neutra, escura): botoes sem variante nao caem no branco do navegador.
+   :where() mantem especificidade zero, entao qualquer variante (-primary, -danger...) continua vencendo. */
+:where(.qualiflow-btn, .qualiflow-btn-inline, .qualiflow-btn-icon):not(.qualiflow-btn-primary, .qualiflow-btn-secondary, .qualiflow-btn-success, .qualiflow-btn-danger, .qualiflow-btn-ghost) {
+    background-color: var(--qf-surface-raised);
+    border-color: var(--qf-border-strong);
+    color: var(--qf-text-on-accent);
+}
+:where(.qualiflow-btn, .qualiflow-btn-inline, .qualiflow-btn-icon):not(.qualiflow-btn-primary, .qualiflow-btn-secondary, .qualiflow-btn-success, .qualiflow-btn-danger, .qualiflow-btn-ghost):hover:not(:disabled) {
+    background-color: var(--qf-surface-hover);
+}
+
 .qualiflow-btn {
     width: 100%;
     margin-bottom: var(--qf-space-3);

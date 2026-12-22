@@ -77,6 +77,7 @@ export function injectModal() {
     document.getElementById('btn-eval').addEventListener('click', (e) => hooks.onEvaluateCoverage(e));
     document.getElementById('btn-save').addEventListener('click', (e) => hooks.onSaveScenarios(e));
     document.getElementById('btn-save-local').addEventListener('click', (e) => hooks.onSaveLocal(e));
+    if (typeof hooks.setupTestCaseExchange === 'function') hooks.setupTestCaseExchange();
     document.getElementById('qualiflow-runner-search-btn')?.addEventListener('click', () => {
         const searchEl = document.getElementById('qualiflow-runner-search');
         loadRunnerCards(searchEl ? searchEl.value.trim() : '');

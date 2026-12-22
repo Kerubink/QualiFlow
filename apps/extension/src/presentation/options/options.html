@@ -22,6 +22,7 @@
         <button type="button" class="nav-item" role="tab" id="tab-board" data-target="board" aria-controls="board" aria-selected="false" tabindex="-1">Integração Board</button>
         <button type="button" class="nav-item" role="tab" id="tab-ai" data-target="ai" aria-controls="ai" aria-selected="false" tabindex="-1">Inteligência Artificial</button>
         <button type="button" class="nav-item" role="tab" id="tab-runner" data-target="runner" aria-controls="runner" aria-selected="false" tabindex="-1">Test Runner (URLs)</button>
+        <button type="button" class="nav-item" role="tab" id="tab-hub" data-target="hub" aria-controls="hub" aria-selected="false" tabindex="-1">QualiFlow Hub</button>
       </div>
     </aside>
 
@@ -297,6 +298,45 @@
 
           <h3 class="subsection-title" id="skill-list-title">Skills instaladas</h3>
           <ul id="skill-list" class="project-list" aria-labelledby="skill-list-title"></ul>
+        </section>
+
+        <!-- ======================= -->
+        <!-- TAB 5: QUALIFLOW HUB    -->
+        <!-- ======================= -->
+        <section id="hub" class="tab-content" role="tabpanel" aria-labelledby="tab-hub">
+          <div class="section-header">
+            <h2>QualiFlow Hub</h2>
+            <p>Conecte a extensão ao aplicativo desktop (só neste computador). Cards, falhas e uso das IAs vão para o Hub; ao parear a extensão envia configurações, chaves e logins.</p>
+          </div>
+
+          <div class="card">
+            <h3 class="subsection-title">Conexão</h3>
+            <p id="hub-status-text" class="description" role="status" aria-live="polite">Verificando…</p>
+            <div class="form-group">
+              <label for="hub-url">Endereço do Hub</label>
+              <input type="text" id="hub-url" placeholder="http://127.0.0.1:47615" autocomplete="off" aria-describedby="hub-url-help">
+              <div class="description" id="hub-url-help">Só endereços locais (127.0.0.1 ou localhost) são aceitos.</div>
+            </div>
+            <div class="form-group">
+              <label for="hub-code">Código de pareamento</label>
+              <input type="text" id="hub-code" inputmode="numeric" maxlength="12" placeholder="00000000" autocomplete="off" aria-describedby="hub-code-help">
+              <div class="description" id="hub-code-help">No Hub: Configurações &gt; Integração com a extensão &gt; Gerar código.</div>
+            </div>
+            <div class="button-row">
+              <button type="button" class="btn btn-primary" id="hub-pair-btn">Parear</button>
+              <button type="button" class="btn" id="hub-unpair-btn">Desparear</button>
+              <button type="button" class="btn" id="hub-refresh-btn">Atualizar status</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 class="subsection-title">Sincronizar configurações</h3>
+            <p class="description">Importar traz do Hub só as configurações (sem chaves). Enviar leva também chaves de IA, PAT e logins; o Hub nunca os devolve.</p>
+            <div class="button-row">
+              <button type="button" class="btn" id="hub-pull-btn">Importar do Hub</button>
+              <button type="button" class="btn" id="hub-push-btn">Enviar ao Hub</button>
+            </div>
+          </div>
         </section>
 
         <!-- ======================= -->

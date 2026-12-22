@@ -1,4 +1,5 @@
 import { buildSkillsPayload, getBackendUrl, relevanceText } from "../backend/client.js";
+import { recordAiUsage } from "../usage/usageLog.js";
 
 function getSessionToken(settings) {
 	return (settings.copilotSessionToken || settings.copilotToken || "").trim();
@@ -43,6 +44,21 @@ export async function fetchCopilotModels(settings) {
 }
 
 export async function evaluateCoverageCopilot(cardData, settings) {
+	let failed = false;
+	let result = null;
+	const holder = {};
+	try {
+		result = await evaluateCoverageRequest(cardData, settings, holder);
+		return result;
+	} catch (error) {
+		failed = true;
+		throw error;
+	} finally {
+		recordAiUsage({ path: "/api/copilot/evaluate", payload: { selectedAi: "copilot", cardData, aiSettings: { copilotModel: settings?.copilotModel || "" } }, result, failed, usage: holder.usage });
+	}
+}
+
+async function evaluateCoverageRequest(cardData, settings, holder) {
 	const body = await callCopilotBackend(
 		"/api/copilot/evaluate",
 		{
@@ -56,5 +72,6 @@ export async function evaluateCoverageCopilot(cardData, settings) {
 		settings
 	);
 
+	holder.usage = body.usage;
 	return body.result || "";
 }

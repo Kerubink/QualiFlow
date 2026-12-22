@@ -6,8 +6,10 @@ import { uiState } from './uiState.js';
 import { setCopilotAuthStatusUI, setBoardAuthStatusUI, startCopilotOAuthLoginUI, startBoardOAuthLoginUI } from './oauth.js';
 import { renderUIRunnerProjects } from './runnerProjects.js';
 import { RuntimeActions } from '../../../contracts/runtimeActions.js';
+import { setupHubPane } from './hub.js';
 
 export function loadSettingsToUI() {
+    setupHubPane();
     getStorage([
         'azureSessionToken', 'azurePat', 'azureOrg', 'azureProject', 'geminiKey', 'geminiModel',
         'supportWebhookUrl',

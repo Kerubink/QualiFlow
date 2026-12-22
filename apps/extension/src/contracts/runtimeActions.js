@@ -57,7 +57,16 @@ export const RuntimeActions = Object.freeze({
     AZURE_AUTH_START: 'AZURE_AUTH_START',
     AZURE_AUTH_POLL: 'AZURE_AUTH_POLL',
     JIRA_AUTH_START: 'JIRA_AUTH_START',
-    JIRA_AUTH_POLL: 'JIRA_AUTH_POLL'
+    JIRA_AUTH_POLL: 'JIRA_AUTH_POLL',
+
+    // Ponte com o QualiFlow Hub (app desktop)
+    HUB_STATUS: 'HUB_STATUS',
+    HUB_PAIR: 'HUB_PAIR',
+    HUB_UNPAIR: 'HUB_UNPAIR',
+    HUB_SEND_CARD: 'HUB_SEND_CARD',
+    HUB_SEND_FAILURES: 'HUB_SEND_FAILURES',
+    HUB_PUSH_SETTINGS: 'HUB_PUSH_SETTINGS',
+    HUB_PULL_SETTINGS: 'HUB_PULL_SETTINGS'
 });
 
 // Mensagens enviadas pelo background para a aba (nao sao requests ao background).

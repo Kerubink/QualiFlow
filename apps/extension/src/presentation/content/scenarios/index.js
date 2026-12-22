@@ -9,6 +9,7 @@ import { syncCopyFlowButtons } from './copyButtons.js';
 import { renderLocalSessions, onSaveLocal } from './localSessions.js';
 import { closeEditModal } from './editModal.js';
 import { onSaveScenarios } from './saveToBoard.js';
+import { setupTestCaseExchange } from './exchange.js';
 
 attachGenerationProgressListener();
 
@@ -21,3 +22,4 @@ hooks.renderLocalSessions = renderLocalSessions;
 hooks.onSaveLocal = onSaveLocal;
 hooks.closeEditModal = closeEditModal;
 hooks.onSaveScenarios = onSaveScenarios;
+hooks.setupTestCaseExchange = setupTestCaseExchange;
